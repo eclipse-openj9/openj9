@@ -586,6 +586,22 @@ public:
     void setSupportsInlineStringUTF16Compress() { _j9Flags.set(SupportsInlineStringUTF16Compress); }
 
     /** \brief
+     *    Determines whether the code generator supports inlining of java/lang/StringLatin1.compareToUTF16Values
+     */
+    bool getSupportsInlineStringLatin1CompareToUTF16Values()
+    {
+        return _j9Flags.testAny(SupportsInlineStringLatin1CompareToUTF16Values);
+    }
+
+    /** \brief
+     *    The code generator supports inlining of java/lang/StringLatin1.compareToUTF16Values
+     */
+    void setSupportsInlineStringLatin1CompareToUTF16Values()
+    {
+        _j9Flags.set(SupportsInlineStringLatin1CompareToUTF16Values);
+    }
+
+    /** \brief
      *    Determines whether the code generator supports inlining of java_util_concurrent_ConcurrentLinkedQueue_tm*
      *    methods
      */
@@ -911,6 +927,7 @@ private:
         SupportsInlineIntegerCompareUnsigned      = 0x00200000,
         SupportsInlineLongCompareUnsigned         = 0x00400000,
         SupportsInlineStringUTF16Compress         = 0x00800000,
+        SupportsInlineStringLatin1CompareToUTF16Values = 0x01000000,
         // clang-format on
     };
 
