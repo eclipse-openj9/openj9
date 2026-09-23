@@ -187,6 +187,14 @@ VMSnapshotImpl::setupRestoreRun()
 		return false;
 	}
 
+	const char *timeStr=getenv("RCP_MONITOR_WAIT_TIME");
+	if (NULL == timeStr) {
+		/* Default 1 milisecond. */
+		_vm->rcpCacheMonitorWaitTime = 1;
+	} else {
+		_vm->rcpCacheMonitorWaitTime = atoi(timeStr);
+	}
+
 	return true;
 }
 
@@ -640,6 +648,7 @@ VMSnapshotImpl::fixupClasses()
 			} else {
 				fixupClass(currentClass);
 			}
+			currentClass->rcpThread = NULL;
 
 			/* Fixup the last ITable */
 			currentClass->lastITable = (J9ITable *)currentClass->iTable;
