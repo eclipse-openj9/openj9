@@ -1225,7 +1225,7 @@ ClassFileOracle::walkMethodMethodParametersAttribute(U_16 methodIndex)
 			}
 			if (0 != utfIndex) {
 				bool cpEntryOkay = false;
-				if (utfIndex <= _classFile->constantPoolCount) {
+				if (utfIndex < _classFile->constantPoolCount) {
 					UDATA cpTag = getCPTag(utfIndex);
 					if (CFR_CONSTANT_Utf8 == cpTag) {
 						markConstantUTF8AsReferenced(utfIndex);
