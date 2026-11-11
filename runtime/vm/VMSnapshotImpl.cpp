@@ -100,15 +100,15 @@ VMSnapshotImpl::initBaseClasses()
 	struct J9InternalVMFunctions *vmFuncs = _vm->internalVMFunctions;
 	J9VMThread *vmThread = currentVMThread(_vm);
 
-	vmFuncs->loadWarmClassFromSnapshot(vmThread, _vm->voidReflectClass);
-	vmFuncs->loadWarmClassFromSnapshot(vmThread, _vm->booleanReflectClass);
-	vmFuncs->loadWarmClassFromSnapshot(vmThread, _vm->charReflectClass);
-	vmFuncs->loadWarmClassFromSnapshot(vmThread, _vm->floatReflectClass);
-	vmFuncs->loadWarmClassFromSnapshot(vmThread, _vm->doubleReflectClass);
-	vmFuncs->loadWarmClassFromSnapshot(vmThread, _vm->byteReflectClass);
-	vmFuncs->loadWarmClassFromSnapshot(vmThread, _vm->shortReflectClass);
-	vmFuncs->loadWarmClassFromSnapshot(vmThread, _vm->intReflectClass);
-	vmFuncs->loadWarmClassFromSnapshot(vmThread, _vm->longReflectClass);
+	vmFuncs->loadWarmClassFromSnapshot(vmThread, _vm->voidReflectClass, FALSE);
+	vmFuncs->loadWarmClassFromSnapshot(vmThread, _vm->booleanReflectClass, FALSE);
+	vmFuncs->loadWarmClassFromSnapshot(vmThread, _vm->charReflectClass, FALSE);
+	vmFuncs->loadWarmClassFromSnapshot(vmThread, _vm->floatReflectClass, FALSE);
+	vmFuncs->loadWarmClassFromSnapshot(vmThread, _vm->doubleReflectClass, FALSE);
+	vmFuncs->loadWarmClassFromSnapshot(vmThread, _vm->byteReflectClass, FALSE);
+	vmFuncs->loadWarmClassFromSnapshot(vmThread, _vm->shortReflectClass, FALSE);
+	vmFuncs->loadWarmClassFromSnapshot(vmThread, _vm->intReflectClass, FALSE);
+	vmFuncs->loadWarmClassFromSnapshot(vmThread, _vm->longReflectClass, FALSE);
 }
 
 bool
@@ -562,13 +562,17 @@ VMSnapshotImpl::fixupClassLoaders()
 		currentClassLoader->gcRememberedSet = 0;
 		currentClassLoader->gcThreadNotification = NULL;
 		currentClassLoader->jniIDs = NULL;
-		currentClassLoader->romClassOrphansHashTable = NULL;
 #if defined(J9VM_NEEDS_JNI_REDIRECTION)
 		currentClassLoader->jniRedirectionBlocks = NULL;
 #endif /* J9VM_NEEDS_JNI_REDIRECTION */
 		currentClassLoader->gcRememberedSet = 0;
 		currentClassLoader->jitMetaDataList = NULL;
-
+		if (NULL != currentClassLoader->romClassOrphansHashTable) {
+			hashTableFree(currentClassLoader->romClassOrphansHashTable);
+			currentClassLoader->romClassOrphansHashTable = NULL;
+		}
+		/* Reset the class tables to their initial state allowing them to grow again. */
+		currentClassLoader->classHashTable->flags &= ~J9HASH_TABLE_DO_NOT_GROW;
 		fixupClassPathEntries(currentClassLoader);
 		currentClassLoader = (J9ClassLoader *)pool_nextDo(&classLoaderWalkState);
 	}
@@ -624,10 +628,38 @@ VMSnapshotImpl::removeUnpersistedClassLoaders()
 }
 
 void
+VMSnapshotImpl::countClasses()
+{
+	PORT_ACCESS_FROM_PORT(_portLibrary);
+	pool_state classLoaderWalkState = {0};
+	J9ClassLoader *classloader = (J9ClassLoader *)pool_startDo(_vm->classLoaderBlocks, &classLoaderWalkState);
+	UDATA classCount = 0;
+	J9VMThread *vmThread = currentVMThread(_vm);
+	while (NULL != classloader) {
+		J9ClassWalkState walkState = {0};
+		UDATA classCountInLoader = 0;
+		J9Class *currentClass = allLiveClassesStartDo(&walkState, _vm, classloader);
+
+		while (NULL != currentClass) {
+			classCount += 1;
+			classCountInLoader += 1;
+			currentClass = allLiveClassesNextDo(&walkState);
+		}
+		allLiveClassesEndDo(&walkState);
+		j9tty_printf(PORTLIB, "Total number of classes in loader=%p %lu\n", classloader, classCountInLoader);
+
+		classloader = (J9ClassLoader *)pool_nextDo(&classLoaderWalkState);
+	}
+
+	j9tty_printf(PORTLIB, "Total number of classes %lu\n", classCount);
+}
+
+void
 VMSnapshotImpl::fixupClasses()
 {
 	pool_state classLoaderWalkState = {0};
 	J9ClassLoader *classloader = (J9ClassLoader *)pool_startDo(_vm->classLoaderBlocks, &classLoaderWalkState);
+
 	while (NULL != classloader) {
 		J9ClassWalkState walkState = {0};
 		J9Class *currentClass = allLiveClassesStartDo(&walkState, _vm, classloader);
@@ -647,15 +679,22 @@ VMSnapshotImpl::fixupClasses()
 				currentClass->lastITable = VMSnapshotImpl::getInvalidITable();
 			}
 			/* Remove dynamic Proxy classes along with unsafe classes. */
-			if (J9ROMCLASS_IS_UNSAFE(romClass)) {
-				J9UTF8 *className = J9ROMCLASS_CLASSNAME(romClass);
+			J9UTF8 *className = J9ROMCLASS_CLASSNAME(romClass);
+#define PROXY_CLASS_PREFIX "jdk/proxy1/$"
+			const UDATA prefixLength = sizeof(PROXY_CLASS_PREFIX) - 1;
+
+			/* In the future, instead of a name check JCL code should be modified such that
+			 * a flag can be associated with the proxy classes making them easily identifiable.
+			 */
+			if (J9ROMCLASS_IS_UNSAFE(romClass)
+			|| ((J9UTF8_LENGTH(className) >= prefixLength) && (0 == memcmp(J9UTF8_DATA(className), PROXY_CLASS_PREFIX, prefixLength)))
+			) {
 				hashClassTableDelete(classloader, J9UTF8_DATA(className), J9UTF8_LENGTH(className));
 			}
-
+#undef PROXY_CLASS_PREFIX
 			currentClass = allLiveClassesNextDo(&walkState);
 		}
 		allLiveClassesEndDo(&walkState);
-
 		classloader = (J9ClassLoader *)pool_nextDo(&classLoaderWalkState);
 	}
 }
@@ -1056,6 +1095,8 @@ VMSnapshotImpl::writeSnapshotToFile()
 		_memoryRegions[i].fileOffset = offset;
 		offset += _memoryRegions[i].totalSize;
 	}
+
+
 
 	_snapshotHeader->snapshotSize = offset;
 
