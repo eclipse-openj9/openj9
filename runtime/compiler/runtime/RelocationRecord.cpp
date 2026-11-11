@@ -116,6 +116,8 @@ struct TR_RelocationRecordConstantPoolBinaryTemplate : public TR_RelocationRecor
     UDATA _constantPool;
 };
 
+typedef TR_RelocationRecordConstantPoolBinaryTemplate TR_RelocationRecordConstantPoolAddressBinaryTemplate;
+
 struct TR_RelocationRecordConstantPoolWithIndexBinaryTemplate : public TR_RelocationRecordConstantPoolBinaryTemplate {
     UDATA _index;
 };
@@ -894,6 +896,9 @@ TR_RelocationRecord *TR_RelocationRecord::create(TR_RelocationRecord *storage, T
         case TR_ValidateMethodsFromClass:
             reloRecord = new (storage) TR_RelocationRecordValidateMethodsFromClass(reloRuntime, record);
             break;
+        case TR_ConstantPoolAddress:
+            reloRecord = new (storage) TR_RelocationRecordConstantPoolAddress(reloRuntime, record);
+            break;
         default:
             // TODO: error condition
             printf("Unexpected relo record: %d\n", reloType);
@@ -1574,6 +1579,25 @@ TR_RelocationErrorCode TR_RelocationRecordConstantPool::applyRelocation(TR_Reloc
     uintptr_t oldValue = (uintptr_t)reloTarget->loadAddress(reloLocationHigh, reloLocationLow);
     uintptr_t newCP = computeNewConstantPool(reloRuntime, reloTarget, oldValue);
     reloTarget->storeAddress((uint8_t *)newCP, reloLocationHigh, reloLocationLow, reloFlags(reloTarget));
+
+    return TR_RelocationErrorCode::relocationOK;
+}
+
+const char *TR_RelocationRecordConstantPoolAddress::name() { return "TR_ConstantPoolAddress"; }
+
+TR_RelocationErrorCode TR_RelocationRecordConstantPoolAddress::applyRelocation(TR_RelocationRuntime *reloRuntime,
+    TR_RelocationTarget *reloTarget, uint8_t *reloLocation)
+{
+    uint8_t *baseLocation = 0;
+    if (eipRelative(reloTarget)) {
+        // j9tty_printf(PORTLIB,
+        //     "\nInternal Error AOT: relocateConstantPoolAddress: Relocation type was IP-relative.\n");
+        //  TODO: better error condition exit(-1);
+        return TR_RelocationErrorCode::relocationOK;
+    }
+
+    uintptr_t newCP = computeNewConstantPool(reloRuntime, reloTarget, constantPool(reloTarget));
+    reloTarget->storeAddressSequence((uint8_t *)newCP, reloLocation, reloFlags(reloTarget));
 
     return TR_RelocationErrorCode::relocationOK;
 }
@@ -6768,6 +6792,7 @@ uint32_t TR_RelocationRecord::_relocationRecordHeaderSizeTable[TR_NumExternalRel
     sizeof(TR_RelocationRecordCallsiteTableEntryAddressBinaryTemplate),              // TR_CallsiteTableEntryAddress                    = 117
     sizeof(TR_RelocationRecordMethodTypeTableEntryAddressBinaryTemplate),            // TR_MethodTypeTableEntryAddress                  = 118
     sizeof(TR_RelocationRecordValidateMethodsFromClassBinaryTemplate),               // TR_ValidateMethodsFromClass                     = 119
+    sizeof(TR_RelocationRecordConstantPoolBinaryTemplate),                           // TR_ConstantPoolAddress                          = 120
 
     // clang-format on
 };
