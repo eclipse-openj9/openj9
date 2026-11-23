@@ -97,26 +97,16 @@ inline void markMetaDataAsUnloaded(J9JITExceptionTable *metaData) { metaData->co
 inline void reclaimAssumptions(J9JITConfig *jitConfig, J9JITExceptionTable *metaData,
     bool reclaimPrePrologueAssumptions)
 {
-    // expunge the runtime assumptions that exist on this method body
+    // Expunge the runtime assumptions that exist on this method body.
     pointer_cast<TR_PersistentMemory *>(jitConfig->scratchSegment)
         ->getPersistentInfo()
         ->getRuntimeAssumptionTable()
         ->reclaimAssumptions(metaData, reclaimPrePrologueAssumptions);
 }
 
-inline void markAssumptionsAndDetach(J9JITConfig *jitConfig, J9JITExceptionTable *metaData,
-    bool reclaimPrePrologueAssumptions)
-{
-    // mark and detach the runtime assumptions, which will then be deleted from the RAT in the GC end hook
-    pointer_cast<TR_PersistentMemory *>(jitConfig->scratchSegment)
-        ->getPersistentInfo()
-        ->getRuntimeAssumptionTable()
-        ->markAssumptionsAndDetach(metaData, reclaimPrePrologueAssumptions);
-}
-
 inline void reclaimMarkedAssumptionsFromRAT(int cleanUpCount)
 {
-    // expunge any runtime assumptions in the RAT that have previously been marked
+    // Free the runtime assumptions in the zombie list of the RAT.
     pointer_cast<TR_PersistentMemory *>(jitConfig->scratchSegment)
         ->getPersistentInfo()
         ->getRuntimeAssumptionTable()
@@ -295,7 +285,6 @@ void jitRemoveConstRefsFromBody(J9VMThread *vmThread, J9JITExceptionTable *metaD
 void jitReleaseCodeCollectMetaData(J9JITConfig *jitConfig, J9VMThread *vmThread, J9JITExceptionTable *metaData,
     OMR::FaintCacheBlock *faintCacheBlock)
 {
-    static const char *useOldRAReclaim = feGetEnv("TR_useOldRAReclaim");
     TR_TranslationArtifactManager *artifactManager = TR_TranslationArtifactManager::getGlobalArtifactManager();
     bool freeExistingExceptionTable = false;
 
@@ -305,18 +294,13 @@ void jitReleaseCodeCollectMetaData(J9JITConfig *jitConfig, J9VMThread *vmThread,
         cleanUpJitExceptionHandlerCache(vmThread, metaData);
         cleanUpJitArtifactSearchCache(vmThread, metaData);
 
-        if (useOldRAReclaim) {
-            // 3rd parameter to reclaimAssumptions determines whether we reclaim preprologue assumptions.
-            // We should only do that if we are in class unloading and will be reclaiming the entire method body,
-            // which means faintCacheBlock is NULL.
-            reclaimAssumptions(jitConfig, metaData, (NULL == faintCacheBlock));
-        } else {
-            // Mark the runtime assumptions so they can be deleted at the end of the GC cycle.
-            // The 3rd parameter to markAssumptionsAndDetach determines whether we mark preprologue assumptions.
-            // We should only do that if we are in class unloading and will be reclaiming the entire method body,
-            // which means faintCacheBlock is NULL.
-            markAssumptionsAndDetach(jitConfig, metaData, (NULL == faintCacheBlock));
-        }
+        // Retire the runtime assumptions of this body (they are unlinked in O(1) from both the RAT
+        // buckets and the list of assumptions of the body). By default they are moved to the zombie list,
+        // to be freed in the GC hooks; if TR_EagerRATCleanup is defined they are deleted right away.
+        // 3rd parameter to reclaimAssumptions determines whether we reclaim preprologue assumptions.
+        // We should only do that if we are in class unloading and will be reclaiming the entire method body,
+        // which means faintCacheBlock is NULL.
+        reclaimAssumptions(jitConfig, metaData, (NULL == faintCacheBlock));
 
 #if defined(J9VM_OPT_OPENJDK_METHODHANDLE)
         jitRemoveConstRefsFromBody(vmThread, metaData);
