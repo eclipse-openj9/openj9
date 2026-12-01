@@ -1332,9 +1332,9 @@ jniCheckRef(JNIEnv* env,  const char* function, IDATA argNum, jobject reference)
 	}
 
 	if (
-		jniIsLocalRef(env, env, reference)
-		|| jniIsGlobalRef(env, reference)
+		jniIsGlobalRef(env, reference)
 		|| jniIsWeakGlobalRef(env, reference)
+		|| jniIsLocalRef(env, env, reference)
 	) {
 		return;
 	} else {
@@ -1381,14 +1381,14 @@ getRefType(JNIEnv* env, jobject reference)
 	if (reference == NULL) {
 		return j9nls_lookup_message(J9NLS_DO_NOT_PRINT_MESSAGE_TAG, J9NLS_JNICHK_NULL_REF, NULL);
 	}
-	if (jniIsLocalRef(env, env, reference)) {
-		return j9nls_lookup_message(J9NLS_DO_NOT_PRINT_MESSAGE_TAG, J9NLS_JNICHK_LOCAL_REF, NULL);
-	}
 	if (jniIsGlobalRef(env, reference)) {
 		return j9nls_lookup_message(J9NLS_DO_NOT_PRINT_MESSAGE_TAG, J9NLS_JNICHK_GLOBAL_REF, NULL);
 	}
 	if (jniIsWeakGlobalRef(env, reference)) {
 		return j9nls_lookup_message(J9NLS_DO_NOT_PRINT_MESSAGE_TAG, J9NLS_JNICHK_WEAK_GLOBAL_REF, NULL);
+	}
+	if (jniIsLocalRef(env, env, reference)) {
+		return j9nls_lookup_message(J9NLS_DO_NOT_PRINT_MESSAGE_TAG, J9NLS_JNICHK_LOCAL_REF, NULL);
 	}
 
 	{
