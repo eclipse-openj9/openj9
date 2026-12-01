@@ -1614,7 +1614,18 @@ void
 MM_MetronomeDelegate::scanContinuationNativeSlots(MM_EnvironmentRealtime *env, J9Object *objectPtr, bool beingMounted)
 {
 	J9VMThread *currentThread = (J9VMThread *)env->getLanguageVMThread();
-	bool isConcurrentGC = _realtimeGC->isCollectorConcurrentTracing();
+	bool isConcurrentGC = false;
+	if (MUTATOR_THREAD == env->getThreadType()) {
+		/* A mutator thread may scan in preMountContinuation() during any marking
+		 * phase (root, trace, or concurrent trace), as covered by the isBarrierActive()
+		 * check already.
+		 * Since this scan may race with GC threads, it must follow the concurrent
+		 * scanning protocol.
+		 */
+		isConcurrentGC = true;
+	} else {
+		isConcurrentGC = _realtimeGC->isCollectorConcurrentTracing();
+	}
 	const bool isGlobalGC = true;
 	if (MM_GCExtensions::needScanStacksForContinuationObject(currentThread, objectPtr, isConcurrentGC, isGlobalGC, beingMounted)) {
 		StackIteratorData4RealtimeMarkingScheme localData;
