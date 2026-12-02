@@ -2005,11 +2005,11 @@ ROMClassWriter::writeOptionalInfo(Cursor *cursor)
 	 * SRP to simple name
 	 * SRP to 'SRP' (self) if OPTINFO_VERIFY_EXCLUDE.. pretty much a flag, leaving an empty slot.
 	 * SRP to class annotations
+	 * SRP to LoadableDescriptors attribute
 	 * SRP to class Type Annotations
 	 * SRP to record class component attributes
 	 * SRP to PermittedSubclasses attribute
 	 * SRP to injected interfaces info
-	 * SRP to LoadableDescriptors attribute
 	 */
 	cursor->mark(_optionalInfoSRPKey);
 
@@ -2042,6 +2042,12 @@ ROMClassWriter::writeOptionalInfo(Cursor *cursor)
 	if (_classFileOracle->hasClassAnnotations()) {
 		cursor->writeSRP(_annotationInfoClassSRPKey, Cursor::SRP_TO_GENERIC);
 	}
+#if defined(J9VM_OPT_VALHALLA_VALUE_TYPES)
+	/* Keep LoadableDescriptors in ascending optional flag order. */
+	if (_classFileOracle->hasLoadableDescriptors()) {
+		cursor->writeSRP(_loadableDescriptorsInfoSRPKey, Cursor::SRP_TO_GENERIC);
+	}
+#endif /* defined(J9VM_OPT_VALHALLA_VALUE_TYPES) */
 	if (_classFileOracle->hasTypeAnnotations()) {
 		cursor->writeSRP(_typeAnnotationInfoSRPKey, Cursor::SRP_TO_GENERIC);
 	}
@@ -2054,9 +2060,6 @@ ROMClassWriter::writeOptionalInfo(Cursor *cursor)
 #if defined(J9VM_OPT_VALHALLA_VALUE_TYPES)
 	if (_interfaceInjectionInfo->numOfInterfaces > 0) {
 		cursor->writeSRP(_injectedInterfaceInfoSRPKey, Cursor::SRP_TO_GENERIC);
-	}
-	if (_classFileOracle->hasLoadableDescriptors()) {
-		cursor->writeSRP(_loadableDescriptorsInfoSRPKey, Cursor::SRP_TO_GENERIC);
 	}
 #endif /* defined(J9VM_OPT_VALHALLA_VALUE_TYPES) */
 }
