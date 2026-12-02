@@ -112,12 +112,58 @@ def get_shas(OPENJDK_REPO, OPENJDK_BRANCH, OPENJ9_REPO, OPENJ9_BRANCH, OMR_REPO,
 def get_repository_sha(REPO, BRANCH) {
     // use ssh-agent to avoid permission denied on private repositories
     if (USER_CREDENTIALS_ID != '') {
-        return sshagent(credentials:["${USER_CREDENTIALS_ID}"]) {
-            get_sha(REPO, BRANCH)
+        return with_git_https_auth {
+            sshagent(credentials:["${USER_CREDENTIALS_ID}"]) {
+                get_sha(REPO, BRANCH)
+            }
         }
     }
 
-    return get_sha(REPO, BRANCH)
+    return with_git_https_auth {
+        get_sha(REPO, BRANCH)
+    }
+}
+
+/*
+ * Runs the closure with git authenticated over https to the host given by
+ * 'git_https_auth.host' in the variables file, using the Jenkins credential
+ * (username & password, eg. a GitHub App or personal access token) given by
+ * 'git_https_auth.credentials'. Returns the closure's result. Just runs the
+ * closure when git_https_auth is not set in the variables file.
+ *
+ * This is for a Git server which can not be accessed using ssh. The settings
+ * are written to a temporary git config found through XDG_CONFIG_HOME. That
+ * applies to every git command run by the closure, including those run by
+ * get_source.sh, without touching ~/.gitconfig or any repository's .git/config:
+ *  - git@<host>: URLs are rewritten to https
+ *  - an inline credential helper supplies the token, read from the environment
+ *    when git calls it, so the token is never written to a URL, command line,
+ *    log or file
+ * Both settings only apply to that host, so other hosts are not affected.
+ * The directory is created outside the workspace, as 'git clone ... .' needs
+ * an empty directory.
+ */
+def with_git_https_auth(Closure body) {
+    if (!GIT_HTTPS_HOST || !GIT_HTTPS_CREDENTIALS_ID) {
+        return body()
+    }
+
+    def configDir = sh(script: 'mktemp -d', returnStdout: true).trim()
+    try {
+        return withCredentials([usernamePassword(credentialsId: "${GIT_HTTPS_CREDENTIALS_ID}", usernameVariable: 'GIT_HTTPS_USER', passwordVariable: 'GIT_HTTPS_TOKEN')]) {
+            withEnv(["XDG_CONFIG_HOME=${configDir}", "GIT_HTTPS_HOST=${GIT_HTTPS_HOST}", 'GIT_TERMINAL_PROMPT=0']) {
+                // single quotes, so the shell leaves ${GIT_HTTPS_TOKEN} for the credential helper to expand
+                sh '''
+                    mkdir -p "$XDG_CONFIG_HOME/git"
+                    git config --file "$XDG_CONFIG_HOME/git/config" "url.https://${GIT_HTTPS_HOST}/.insteadOf" "git@${GIT_HTTPS_HOST}:"
+                    git config --file "$XDG_CONFIG_HOME/git/config" "credential.https://${GIT_HTTPS_HOST}.helper" '!f() { echo username=x-access-token; echo "password=${GIT_HTTPS_TOKEN}"; }; f'
+                '''
+                body()
+            }
+        }
+    } finally {
+        sh "rm -rf '${configDir}'"
+    }
 }
 
 def get_sha(REPO, BRANCH) {
