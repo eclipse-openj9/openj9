@@ -105,7 +105,10 @@ def get_sources() {
         }
     } else {
         def remote_config_parameters = [url: "${OPENJDK_REPO}"]
-        if (USER_CREDENTIALS_ID) {
+        if (GIT_HTTPS_HOST && GIT_HTTPS_CREDENTIALS_ID && "${OPENJDK_REPO}".startsWith("https://${GIT_HTTPS_HOST}/")) {
+            // this host is only accessible using https, the ssh credentials do not apply
+            remote_config_parameters.put('credentialsId', "${GIT_HTTPS_CREDENTIALS_ID}")
+        } else if (USER_CREDENTIALS_ID) {
             remote_config_parameters.put('credentialsId', "${USER_CREDENTIALS_ID}")
         }
 
