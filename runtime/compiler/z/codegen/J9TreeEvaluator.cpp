@@ -622,19 +622,11 @@ TR::Register *J9::Z::TreeEvaluator::inlineStringLatin1CompareToUTF16Values(TR::N
     TR::LabelSymbol *minDoneLabel = generateLabelSymbol(cg);
     TR::LabelSymbol *gprFastPathLabel = generateLabelSymbol(cg);
     TR::LabelSymbol *gprDiffLabel = generateLabelSymbol(cg);
-    TR::LabelSymbol *zeroLenExitLabel = generateLabelSymbol(cg);
 
     cFlowRegionStart->setStartInternalControlFlow();
     cFlowRegionEnd->setEndInternalControlFlow();
 
     generateS390LabelInstruction(cg, TR::InstOpCode::label, node, cFlowRegionStart);
-
-    /*
-     * Early exit for lim=0: if either nonnegative length is 0, their bitwise AND is 0.
-     * Check before the min() block and both LA pointer advances to skip all of that overhead.
-     */
-    generateRRFInstruction(cg, TR::InstOpCode::NRK, node, limReg, len1Reg, len2Reg);
-    generateS390BranchInstruction(cg, TR::InstOpCode::BRC, TR::InstOpCode::COND_BZ, node, zeroLenExitLabel);
 
     /*
      * Calculate lim = min(len1, len2)
@@ -646,6 +638,13 @@ TR::Register *J9::Z::TreeEvaluator::inlineStringLatin1CompareToUTF16Values(TR::N
         minDoneLabel, false, false);
     generateRRInstruction(cg, TR::InstOpCode::LLGFR, node, limReg, len2Reg);
     generateS390LabelInstruction(cg, TR::InstOpCode::label, node, minDoneLabel);
+
+    /*
+     * Early exit if lim == 0 (at least one string is empty).
+     * Skips pointer advances and all loop setup overhead.
+     */
+    generateRIEInstruction(cg, TR::InstOpCode::CGIJ, node, limReg, static_cast<int8_t>(0), returnLenDiffLabel,
+        TR::InstOpCode::COND_BE);
 
     /*
      * Advance array pointers past the header. After each loop iteration latin1ArrayReg and
@@ -800,14 +799,9 @@ TR::Register *J9::Z::TreeEvaluator::inlineStringLatin1CompareToUTF16Values(TR::N
     generateS390BranchInstruction(cg, TR::InstOpCode::BRC, TR::InstOpCode::COND_BRC, node, cFlowRegionEnd);
 
     /*
-     * Early lim=0 exit and all-equal path both return len1 - len2.
-     * zeroLenExitLabel falls through into returnLenDiffLabel — same code, no duplication.
-     */
-    generateS390LabelInstruction(cg, TR::InstOpCode::label, node, zeroLenExitLabel);
-    /*
      * All chars equal (or lim=0): return len1 - len2
-     * Use LLGFR to zero-extend 32-bit int parameters to 64-bit
-     * Reuse limReg for len2 zero-extension
+     * Use LLGFR to zero-extend 32-bit int parameters to 64-bit.
+     * Reuse limReg for len2 zero-extension.
      */
     generateS390LabelInstruction(cg, TR::InstOpCode::label, node, returnLenDiffLabel);
     generateRRInstruction(cg, TR::InstOpCode::LLGFR, node, resultReg, len1Reg);
