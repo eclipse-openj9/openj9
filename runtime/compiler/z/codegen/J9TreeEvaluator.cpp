@@ -699,7 +699,7 @@ TR::Register *J9::Z::TreeEvaluator::inlineStringLatin1CompareToUTF16Values(TR::N
     generateVRRaInstruction(cg, TR::InstOpCode::VUPLH, node, vLatin1Expanded, vLatin1Chunk, 0, 0, 0, 0);
     // vLatin1Chunk is not read after VUPLH; reuse as VCEQ destination (value discarded)
     generateVRRbInstruction(cg, TR::InstOpCode::VCEQ, node, vLatin1Chunk, vLatin1Expanded, vUTF16, 1, 1);
-    generateS390BranchInstruction(cg, TR::InstOpCode::BRC, TR::InstOpCode::COND_CC1, node, foundDifferenceLabel);
+    generateS390BranchInstruction(cg, TR::InstOpCode::BRC, TR::InstOpCode::COND_MASK5, node, foundDifferenceLabel);
 
     // Load, expand, and compare chunk B using the registers released by chunk A.
     generateVRXInstruction(cg, TR::InstOpCode::VL, node, vLatin1Chunk,
@@ -708,7 +708,7 @@ TR::Register *J9::Z::TreeEvaluator::inlineStringLatin1CompareToUTF16Values(TR::N
     generateVRRaInstruction(cg, TR::InstOpCode::VUPLH, node, vLatin1Expanded, vLatin1Chunk, 0, 0, 0, 0);
     // vLatin1Chunk is not read after VUPLH; reuse as VCEQ destination (value discarded).
     generateVRRbInstruction(cg, TR::InstOpCode::VCEQ, node, vLatin1Chunk, vLatin1Expanded, vUTF16, 1, 1);
-    generateS390BranchInstruction(cg, TR::InstOpCode::BRC, TR::InstOpCode::COND_CC1, node, foundDifferenceBLabel);
+    generateS390BranchInstruction(cg, TR::InstOpCode::BRC, TR::InstOpCode::COND_MASK5, node, foundDifferenceBLabel);
 
     srm->reclaimScratchRegister(vLatin1Chunk);
 
@@ -745,7 +745,7 @@ TR::Register *J9::Z::TreeEvaluator::inlineStringLatin1CompareToUTF16Values(TR::N
     generateVRRaInstruction(cg, TR::InstOpCode::VUPLH, node, vLatin1Expanded, vResidualLatin1, 0, 0, 0, 0);
     generateVRXInstruction(cg, TR::InstOpCode::VL, node, vUTF16, generateS390MemoryReference(utf16ArrayReg, 0, cg));
     generateVRRbInstruction(cg, TR::InstOpCode::VCEQ, node, vResidualLatin1, vLatin1Expanded, vUTF16, 1, 1);
-    generateS390BranchInstruction(cg, TR::InstOpCode::BRC, TR::InstOpCode::COND_CC1, node, foundDifferenceLabel);
+    generateS390BranchInstruction(cg, TR::InstOpCode::BRC, TR::InstOpCode::COND_MASK5, node, foundDifferenceLabel);
     srm->reclaimScratchRegister(vResidualLatin1);
 
     generateRILInstruction(cg, TR::InstOpCode::AGFI, node, indexReg, 8);
