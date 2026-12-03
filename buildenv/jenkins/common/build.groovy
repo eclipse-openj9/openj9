@@ -51,14 +51,12 @@ def get_source() {
             }
         }
 
-        // use sshagent with Jenkins credentials ID for all platforms
-        // a host which is only reachable over https is authenticated using git_https_auth, if set
-        pipelineFunctions.with_git_https_auth {
-            if (USER_CREDENTIALS_ID != '') {
-                get_sources_with_authentication()
-            } else {
-                get_sources()
-            }
+        // use sshagent with Jenkins credentials ID for all platforms except zOS
+        // on zOS use the user's ssh key
+        if (!SPEC.contains('zos') && (USER_CREDENTIALS_ID != '')) {
+            get_sources_with_authentication()
+        } else {
+            get_sources()
         }
     }
 }

@@ -530,21 +530,6 @@ def get_value(MAP, KEY) {
 }
 
 /*
- * Returns the value of the given key ('host' or 'credentials') of the
- * 'git_https_auth' section of the variables file, which describes a Git server
- * that must be accessed using https with a Jenkins credential (username &
- * password) because ssh is not available.
- * Returns empty string if the section or key is not provided.
- */
-def get_git_https_auth(KEY) {
-    if (VARIABLES.git_https_auth && VARIABLES.git_https_auth."${KEY}") {
-        return VARIABLES.git_https_auth."${KEY}"
-    }
-
-    return ''
-}
-
-/*
  * Returns Jenkins credentials ID required to connect to GitHub using
  * the ssh protocol.
  * Returns empty string if no values is provided in the variables file (not
@@ -1208,18 +1193,12 @@ def printStackTrace(e) {
 /*
  * Sets USER_CREDENTIALS_ID to the value provided in the variables file or an
  * empty string.
- * Sets GIT_HTTPS_HOST and GIT_HTTPS_CREDENTIALS_ID from the git_https_auth
- * section of the variables file, or to empty strings. They identify a Git
- * server which is only accessible using https and the Jenkins credential
- * (username & password) to use for it.
  */
 def set_user_credentials() {
     USER_CREDENTIALS_ID = get_git_user_credentials_id()
     if (!USER_CREDENTIALS_ID) {
          USER_CREDENTIALS_ID = ''
     }
-    GIT_HTTPS_HOST = get_git_https_auth('host')
-    GIT_HTTPS_CREDENTIALS_ID = get_git_https_auth('credentials')
      GITHUB_API_CREDENTIALS_ID = get_github_user_credentials_id()
      if (!GITHUB_API_CREDENTIALS_ID) {
          GITHUB_API_CREDENTIALS_ID = ''
@@ -1229,19 +1208,8 @@ def set_user_credentials() {
 /*
  * Converts from SSH to HTTPS protocol the public Git repository URL and from
  * HTTPS to SSH the private repositories.
- * The host in GIT_HTTPS_HOST is only accessible using https, so its URLs are
- * always converted to, or left as, HTTPS.
  */
 def convert_url(value) {
-    if (value && GIT_HTTPS_HOST) {
-        if (value.contains("git@${GIT_HTTPS_HOST}:")) {
-            return value.replace(':', '/').replace('git@', 'https://')
-        }
-        if (value.startsWith("https://${GIT_HTTPS_HOST}/")) {
-            return value
-        }
-    }
-
     if ((value && value.contains('git@')) && !USER_CREDENTIALS_ID) {
         // external repos, no credentials, use HTTPS protocol
         return value.replace(':', '/').replace('git@', 'https://')
