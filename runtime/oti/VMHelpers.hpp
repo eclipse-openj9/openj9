@@ -1953,6 +1953,24 @@ exit:
 			if (methodClass->hostClass == lambdaFormClass) {
 				result = true;
 			}
+		} else {
+			/*
+			 * Accept methods from pregenerated java/lang/invoke/$Holder classes.
+			 */
+			J9ROMClass *romClass = methodClass->romClass;
+			J9UTF8 *className = J9ROMCLASS_CLASSNAME(romClass);
+			const char *name = (const char *)J9UTF8_DATA(className);
+			UDATA length = J9UTF8_LENGTH(className);
+			/* Check: class name ends with "$Holder" and is in java/lang/invoke/ */
+			const char *holderSuffix = "$Holder";
+			const char *invokePrefix = "java/lang/invoke/";
+			UDATA suffixLen = strlen(holderSuffix);
+			UDATA prefixLen = strlen(invokePrefix);
+			if ((length > suffixLen + prefixLen)
+				&& (0 == strncmp(name, invokePrefix, prefixLen))
+				&& (0 == strncmp(name + length - suffixLen, holderSuffix, suffixLen))) {
+				result = true;
+			}
 		}
 #endif /* defined(J9VM_OPT_OPENJDK_METHODHANDLE) */
 		return result;
