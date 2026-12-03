@@ -125,6 +125,9 @@ J9::OptimizationManager::OptimizationManager(TR::Optimizer *o, OptimizationFacto
         case OMR::handleRecompilationOps:
             _flags.set(doesNotRequireAliasSets | supportsIlGenOptLevel);
             break;
+        case OMR::reachabilityFenceSinking:
+            _flags.set(requiresStructure | requiresLocalsUseDefInfo | doesNotRequireLoadsAsDefs);
+            break;
         case OMR::vectorAPIExpansion:
             if (self()->comp()->getOption(TR_EnableUseDefBasedVectorAPIExpansion))
                 _flags.set(verifyTrees | requiresLocalsUseDefInfo);

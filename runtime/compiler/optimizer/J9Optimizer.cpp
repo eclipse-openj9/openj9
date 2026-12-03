@@ -90,6 +90,7 @@
 #include "optimizer/RecognizedCallTransformer.hpp"
 #include "optimizer/VectorAPIExpansion.hpp"
 #include "optimizer/CatchBlockProfiler.hpp"
+#include "optimizer/ReachabilityFenceSinking.hpp"
 
 // clang-format off
 // avoids these arrays being reformatted in less readable ways
@@ -481,6 +482,7 @@ const OptimizationStrategy hotStrategyOpts[] = {
     { OMR::blockSplitter, OMR::IfNews }, // treeSimplification + blockSplitter + VP => opportunity for EA
     { OMR::localCSE, OMR::IfVectorAPI },
     { OMR::loopCanonicalization, OMR::IfVectorAPI },
+    { OMR::reachabilityFenceSinking, OMR::IfLoops }, // move loop invariant reachabilityFence calls out of loops
     { OMR::partialRedundancyEliminationGroup, OMR::IfVectorAPI },
     { OMR::globalDeadStoreElimination, OMR::IfVectorAPI }, // global dead store removal
     { OMR::deadTreesElimination, OMR::IfVectorAPI }, // cleanup after dead store removal
@@ -498,6 +500,7 @@ const OptimizationStrategy hotStrategyOpts[] = {
     { OMR::redundantInductionVarElimination, OMR::IfLoops },
     { OMR::loopAliasRefinerGroup, OMR::IfLoops },
     { OMR::recompilationModifier, OMR::IfEnabledAndNotProfiling },
+    { OMR::reachabilityFenceSinking, OMR::IfLoops }, // move loop invariant reachabilityFence calls out of loops
     { OMR::partialRedundancyEliminationGroup },
     { OMR::globalDeadStoreElimination, OMR::IfLoopsAndNotProfiling },
     { OMR::inductionVariableAnalysis, OMR::IfLoopsAndNotProfiling },
@@ -580,6 +583,7 @@ const OptimizationStrategy scorchingStrategyOpts[] = {
     { OMR::globalCopyPropagation, OMR::IfNoLoops },
     { OMR::localCSE, OMR::IfVectorAPI },
     { OMR::loopCanonicalization, OMR::IfVectorAPI },
+    { OMR::reachabilityFenceSinking, OMR::IfLoops }, // move loop invariant reachabilityFence calls out of loops
     { OMR::partialRedundancyEliminationGroup, OMR::IfVectorAPI },
     { OMR::globalDeadStoreElimination, OMR::IfVectorAPI }, // global dead store removal
     { OMR::deadTreesElimination, OMR::IfVectorAPI }, // cleanup after dead store removal
@@ -592,6 +596,7 @@ const OptimizationStrategy scorchingStrategyOpts[] = {
          OMR::IfLoops }, // version loops to improve aliasing (after versioned to reduce code growth)
     { OMR::expressionsSimplification, OMR::IfLoops },
     { OMR::recompilationModifier, OMR::IfEnabled },
+    { OMR::reachabilityFenceSinking, OMR::IfLoops }, // move loop invariant reachabilityFence calls out of loops
     { OMR::partialRedundancyEliminationGroup },
     { OMR::globalDeadStoreElimination, OMR::IfLoops },
     { OMR::inductionVariableAnalysis, OMR::IfLoops },
@@ -817,6 +822,8 @@ J9::Optimizer::Optimizer(TR::Compilation *comp, TR::ResolvedMethodSymbol *method
         TR::OptimizationManager(self(), TR_VectorAPIExpansion::create, OMR::vectorAPIExpansion);
     _opts[OMR::catchBlockProfiler] = new (comp->allocator())
         TR::OptimizationManager(self(), TR::CatchBlockProfiler::create, OMR::catchBlockProfiler);
+    _opts[OMR::reachabilityFenceSinking] = new (comp->allocator())
+        TR::OptimizationManager(self(), TR::ReachabilityFenceSinking::create, OMR::reachabilityFenceSinking);
     // NOTE: Please add new J9 optimizations here!
 
     // initialize additional J9 optimization groups

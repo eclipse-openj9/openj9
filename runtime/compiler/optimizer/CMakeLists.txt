@@ -65,6 +65,7 @@ j9jit_files(
 	optimizer/PreEscapeAnalysis.cpp
 	optimizer/PostEscapeAnalysis.cpp
 	optimizer/ProfileGenerator.cpp
+	optimizer/ReachabilityFenceSinking.cpp
 	optimizer/SequentialStoreSimplifier.cpp
 	optimizer/SignExtendLoads.cpp
 	optimizer/SPMDParallelizer.cpp

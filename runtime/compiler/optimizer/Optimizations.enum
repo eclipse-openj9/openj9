@@ -37,3 +37,4 @@
    OPTIMIZATION(handleRecompilationOps)
    OPTIMIZATION(hotFieldMarking)
    OPTIMIZATION(vectorAPIExpansion)
+   OPTIMIZATION(reachabilityFenceSinking)
