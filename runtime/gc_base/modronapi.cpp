@@ -463,7 +463,7 @@ UDATA
 j9gc_get_collector_id(OMR_VMThread *omrVMThread)
 {
 	MM_EnvironmentBase *env = MM_EnvironmentBase::getEnvironment(omrVMThread);
-	UDATA cycle_type = env->_cycleState->_type;
+	UDATA cycle_type = MM_GCExtensionsBase::getCleanCycleType(env->_cycleState->_type);
 
 	UDATA id = 0;
 	switch (cycle_type) {
@@ -1168,7 +1168,7 @@ UDATA
 j9gc_get_gc_collector_type(J9VMThread *vmThread)
 {
 	MM_EnvironmentBase *env = MM_EnvironmentBase::getEnvironment(vmThread->omrVMThread);
-	UDATA cycle_type = env->_cycleState->_type;
+	UDATA cycle_type = MM_GCExtensionsBase::getCleanCycleType(env->_cycleState->_type);
 
 	UDATA id = OMR_GC_CYCLE_TYPE_DEFAULT;
 	switch (cycle_type) {
