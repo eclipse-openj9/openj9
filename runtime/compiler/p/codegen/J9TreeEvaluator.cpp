@@ -13683,14 +13683,22 @@ static TR::Register *inlineIntrinsicCompress(TR::Node *node, TR::CodeGenerator *
     TR::LabelSymbol *load16ElementLoopLabel = generateLabelSymbol(cg);
     TR::LabelSymbol *load8ElementLabel = generateLabelSymbol(cg);
     TR::LabelSymbol *load4ElementLabel = generateLabelSymbol(cg);
-    TR::LabelSymbol *load1ElementLabel = !isAtLeastP10 ? generateLabelSymbol(cg) : nullptr;
+    TR::LabelSymbol *load1ElementLabel = nullptr;
+    TR::LabelSymbol *scalarDiffLabel = nullptr;
+    TR::LabelSymbol *vectorDiff16Label = nullptr;
+    TR::LabelSymbol *vectorDiff16Pt2Label = nullptr;
+    TR::LabelSymbol *vectorDiff8Label = nullptr;
     TR::LabelSymbol *resultLabel = generateLabelSymbol(cg);
     TR::LabelSymbol *doneLabel = generateLabelSymbol(cg);
-#if JAVA_SPEC_VERSION >= 21
-    TR::LabelSymbol *vectorDiff16Label = generateLabelSymbol(cg);
-    TR::LabelSymbol *vectorDiff8Label = generateLabelSymbol(cg);
-    TR::LabelSymbol *vectorDiff4Label = !isAtLeastP10 ? generateLabelSymbol(cg) : nullptr;
-#endif
+
+    if (isAtLeastP10) {
+        vectorDiff16Label = generateLabelSymbol(cg);
+        vectorDiff16Pt2Label = generateLabelSymbol(cg);
+        vectorDiff8Label = generateLabelSymbol(cg);
+    } else {
+        load1ElementLabel = generateLabelSymbol(cg);
+        scalarDiffLabel = generateLabelSymbol(cg);
+    }
 
     int32_t numRegs = 14; // 6 GPR, 6 VRF, 2 CCR
     TR::RegisterDependencyConditions *deps
@@ -13726,7 +13734,7 @@ static TR::Register *inlineIntrinsicCompress(TR::Node *node, TR::CodeGenerator *
      * resultReg currently contains the number elements to process.
      * If resultReg equals 0, there is no work to be done. Immediately jump to the end.
      */
-    generateTrg1Src2Instruction(cg, TR::InstOpCode::or_r, node, remainingReg, resultReg, resultReg);
+    generateTrg1Src1Instruction(cg, TR::InstOpCode::extsw_r, node, remainingReg, resultReg);
     generateConditionalBranchInstruction(cg, TR::InstOpCode::beq, node, doneLabel, cr0Reg);
 
     // IMPORTANT: The upper 32 bits of a 64-bit register containing an int are undefined. Since the
@@ -13864,17 +13872,18 @@ static TR::Register *inlineIntrinsicCompress(TR::Node *node, TR::CodeGenerator *
 
     /*
      * The following instructions tries to load 16 halfwords from the input array.
+     * If the upper byte of a halfword is non-zero, this process is abandoned.
+     * There is a jump to code to locate the index of the halfword with a non-zero high byte.
+     * For Power 8/9, the code jumps to scalarDiffLabel to perform the search element by element.
+     * For Power 10, the code jumps to vectorDiff16Label to perform the search with vector instructions.
      * The data is compressed then then stored as 16 bytes to the output array.
-     * If the upper byte of a halfword is non-zero, this process is abaondoned.
-     * For JDK21+, the code jumps to vectorDiff16Label to locate the index of the halfword with a non-zero high byte.
-     * Otherwise, jump to resultLabel. The exact location does not need to be known since 0 will be returned.
      *
      * Power 9 case:
      *   lxvh8x    vec1Reg, r0, inputAddressReg          //eg. vec1Reg = 0001_0002_0003_0004_0005_0006_0007_0008
      *   lxvh8x    vec2Reg, inputAddressReg, tempReg     //eg. vec2Reg = 0009_0010_0011_0012_0013_0014_0015_0016
      *   vperm     vec3Reg, vec1Reg, vec2Reg, permVecReg //vec3Reg = 0000_0000_0000_0000_0000_0000_0000_0000
      *   vcmpneb.  vec3Reg, vec3Reg, constZeroVecReg     //vec3Reg has the high byte of each halfword element
-     *   bne       cr6Reg, vectorDiff16Label             //If any are non-zero, jump to vectorDiff16Label
+     *   bne       cr6Reg, scalarDiffLabel               //If any are non-zero, jump to scalarDiffLabel
      *   vpkuhum   vec3Reg, vec1Reg, vec2Reg             //vec3Reg = 01_02_03_04_05_06_07_08_09_10_11_12_13_14_15_16
      *   stxvb16x  vec3Reg, r0, outputAddressReg         //Store vec3Reg to memory.
      *
@@ -13883,7 +13892,7 @@ static TR::Register *inlineIntrinsicCompress(TR::Node *node, TR::CodeGenerator *
      *   lxvw4x    vec2Reg, inputAddressReg, tempReg     //eg. vec2Reg = 0009_0010_0011_0012_0013_0014_0015_0016
      *   vperm     vec3Reg, vec1Reg, vec2Reg, permVecReg //vec3Reg = 0000_0000_0000_0000_0000_0000_0000_0000
      *   vcmpequb. vec3Reg, vec3Reg, constZeroVecReg     //vec3Reg has the high byte of each halfword element
-     *   bge       cr6Reg, vectorDiff16Label             //If any are non-zero, jump to vectorDiff16Label
+     *   bge       cr6Reg, scalarDiffLabel               //If any are non-zero, jump to scalarDiffLabel
      *   vpkuhum   vec3Reg, vec1Reg, vec2Reg             //vec3Reg = 01_02_03_04_05_06_07_08_09_10_11_12_13_14_15_16
      *   stxvw4x   vec3Reg, r0, outputAddressReg         //Store vec3Reg to memory.
      *
@@ -13906,18 +13915,11 @@ static TR::Register *inlineIntrinsicCompress(TR::Node *node, TR::CodeGenerator *
 
     if (isAtLeastP9) {
         generateTrg1Src2Instruction(cg, TR::InstOpCode::vcmpneb_r, node, vec3Reg, vec3Reg, constZeroVecReg);
-#if JAVA_SPEC_VERSION >= 21
-        generateConditionalBranchInstruction(cg, TR::InstOpCode::bne, node, vectorDiff16Label, cr6Reg);
-#else
-        generateConditionalBranchInstruction(cg, TR::InstOpCode::bne, node, resultLabel, cr6Reg);
-#endif
+        generateConditionalBranchInstruction(cg, TR::InstOpCode::bne, node,
+            !isAtLeastP10 ? scalarDiffLabel : vectorDiff16Label, cr6Reg);
     } else {
         generateTrg1Src2Instruction(cg, TR::InstOpCode::vcmpequb_r, node, vec3Reg, vec3Reg, constZeroVecReg);
-#if JAVA_SPEC_VERSION >= 21
-        generateConditionalBranchInstruction(cg, TR::InstOpCode::bge, node, vectorDiff16Label, cr6Reg);
-#else
-        generateConditionalBranchInstruction(cg, TR::InstOpCode::bge, node, resultLabel, cr6Reg);
-#endif
+        generateConditionalBranchInstruction(cg, TR::InstOpCode::bge, node, scalarDiffLabel, cr6Reg);
     }
 
     generateTrg1Src2Instruction(cg, TR::InstOpCode::vpkuhum, node, vec3Reg, vec1Reg, vec2Reg);
@@ -13980,124 +13982,138 @@ static TR::Register *inlineIntrinsicCompress(TR::Node *node, TR::CodeGenerator *
         generateTrg1Src3Instruction(cg, TR::InstOpCode::vperm, node, vec3Reg, vec1Reg, vec2Reg, permVecReg);
 
         generateTrg1Src2Instruction(cg, TR::InstOpCode::vcmpneb_r, node, vec3Reg, vec3Reg, constZeroVecReg);
-#if JAVA_SPEC_VERSION >= 21
         generateConditionalBranchInstruction(cg, TR::InstOpCode::bne, node, vectorDiff16Label, cr6Reg);
-#else
-        generateConditionalBranchInstruction(cg, TR::InstOpCode::bne, node, resultLabel, cr6Reg);
-#endif
 
         generateTrg1Src2Instruction(cg, TR::InstOpCode::vpkuhum, node, vec3Reg, vec1Reg, vec2Reg);
         generateShiftLeftImmediateLong(cg, node, tempReg, remainingReg, 56);
         generateSrc3Instruction(cg, TR::InstOpCode::stxvll, node, vec3Reg, outputAddressReg, tempReg);
         generateLabelInstruction(cg, TR::InstOpCode::b, node, doneLabel);
     } else {
-        /*
-         * For JDK21+ there are instructions to locate the index of a halfword with a non-zero high byte.
-         * As a result, it needs to be branched over here to get to the code that handles loading 8 elements.
-         * This isn't needed before JDK21 so a fallthrough happens instead.
-         */
-#if JAVA_SPEC_VERSION >= 21
+        /* This branches over the instructions to locate the index of a halfword with a non-zero high byte. */
         generateLabelInstruction(cg, TR::InstOpCode::b, node, load8ElementLabel);
-#endif
     }
 
-#if JAVA_SPEC_VERSION >= 21
-    /*
-     * The incoming vec3Reg contains 16 bytes. Each byte corresponds to 1 input halfword.
-     * Each byte is 0xFF if the high byte of the halfword was non-zero.
-     * Otherwise, the byte is 0x00.
-     * The number of input halfwords with a zero high byte can be determined by counting leading zeroes in vec3Reg.
-     * A shift right by 3 is then done to divide by 8 since there are 8 zero bits per input halfword element.
-     * This result is subtracted from remainingReg to pin point the index of the halfword with a non-zero high byte.
-     * If the result subtracted was 8 it means none of the first 8 halfwords had a non-zero high byte.
-     * In this case, the process is repeated for the next 8 input halfwords.
-     * One of them is guaranteed to have a non-zero high byte.
-     * This section ends with a branch to resultLabel to calculate the final return value.
-     */
-    generateLabelInstruction(cg, TR::InstOpCode::label, node, vectorDiff16Label);
-    if (!isAtLeastP9) {
-        /* Power 8 doesn't have a vcmpneb instruction so the bits need to be flipped. */
-        generateTrg1Src2Instruction(cg, TR::InstOpCode::vnor, node, vec3Reg, vec3Reg, vec3Reg);
-    }
-    generateTrg1Src1Instruction(cg, TR::InstOpCode::vclzd, node, vec3Reg, vec3Reg);
-    generateTrg1Src1Instruction(cg, TR::InstOpCode::mfvsrd, node, tempReg, vec3Reg);
-    generateTrg1Src1ImmInstruction(cg, TR::InstOpCode::sradi, node, tempReg, tempReg, 3);
-    generateTrg1Src2Instruction(cg, TR::InstOpCode::subf, node, remainingReg, tempReg, remainingReg);
-    generateTrg1Src1ImmInstruction(cg, TR::InstOpCode::cmpli8, node, cr0Reg, tempReg, 8);
-    generateConditionalBranchInstruction(cg, TR::InstOpCode::bne, node, resultLabel, cr0Reg);
-
-    if (isAtLeastP9) {
-        generateTrg1Src1Instruction(cg, TR::InstOpCode::mfvsrld, node, tempReg, vec3Reg);
-    } else {
-        generateTrg1Src2ImmInstruction(cg, TR::InstOpCode::xxpermdi, node, vec3Reg, vec3Reg, vec3Reg, 3);
+    if (isAtLeastP10) {
+        /*
+         * The incoming vec3Reg contains 16 bytes. Each byte corresponds to 1 input halfword.
+         * Each byte is 0xFF if the high byte of the halfword was non-zero.
+         * Otherwise, the byte is 0x00.
+         * The number of input halfwords with a zero high byte can be determined by counting leading zeroes in vec3Reg.
+         * A shift right by 3 is then done to divide by 8 since there are 8 zero bits per input halfword element.
+         * If the result is 8, it means none of the first 8 halfwords had a non-zero high byte.
+         * In this case, the process is repeated for the next 8 input halfwords and the two results are added together.
+         * One of these halfwords is guaranteed to have a non-zero high byte so this only needs to be repeated once.
+         * This result is subtracted from remainingReg to pin point the index of the halfword with a non-zero high byte.
+         * The Latin1 halfwords found before the first non-Latin1 halfword are stored to the output array as bytes.
+         * This section ends with a branch to resultLabel to calculate the final return value.
+         */
+        generateLabelInstruction(cg, TR::InstOpCode::label, node, vectorDiff16Label);
+        generateTrg1Src1Instruction(cg, TR::InstOpCode::vclzd, node, vec3Reg, vec3Reg);
         generateTrg1Src1Instruction(cg, TR::InstOpCode::mfvsrd, node, tempReg, vec3Reg);
-    }
-    generateTrg1Src1ImmInstruction(cg, TR::InstOpCode::sradi, node, tempReg, tempReg, 3);
-    generateTrg1Src2Instruction(cg, TR::InstOpCode::subf, node, remainingReg, tempReg, remainingReg);
-    generateLabelInstruction(cg, TR::InstOpCode::b, node, resultLabel);
+        generateTrg1Src1ImmInstruction(cg, TR::InstOpCode::sradi, node, tempReg, tempReg, 3);
+        generateTrg1Src1ImmInstruction(cg, TR::InstOpCode::cmpli8, node, cr0Reg, tempReg, 8);
+        generateConditionalBranchInstruction(cg, TR::InstOpCode::bne, node, vectorDiff16Pt2Label, cr0Reg);
 
-    /*
-     * The incoming vec2Reg contains 8 halfwords. Each halfword corresponds to 1 input halfword.
-     * Each halfword is 0xFFFF if the high byte of the halfword was non-zero.
-     * Otherwise, the halfword is 0x0000.
-     * The 8 halfwords are packed into 8 bytes. The high byte of each halfword is discared.
-     * The number of input halfwords with a zero high byte can be determined by counting leading zeroes in vec2Reg.
-     * A shift right by 3 is then done to divide by 8 since there are 8 zero bits per input halfword element.
-     * This result is subtracted from remainingReg to pin point the index of the halfword with a non-zero high byte.
-     * One of them is guaranteed to have a non-zero high byte so this only needs to be done once.
-     * This section ends with a branch to resultLabel to calculate the final return value.
-     */
-    generateLabelInstruction(cg, TR::InstOpCode::label, node, vectorDiff8Label);
-    if (!isAtLeastP9) {
-        /* Power 8 doesn't have a vcmpneh instruction so the bits need to be flipped. */
-        generateTrg1Src2Instruction(cg, TR::InstOpCode::vnor, node, vec2Reg, vec2Reg, vec2Reg);
-    }
-    generateTrg1Src2Instruction(cg, TR::InstOpCode::vpkuhum, node, vec2Reg, vec2Reg, vec2Reg);
-    generateTrg1Src1Instruction(cg, TR::InstOpCode::vclzd, node, vec2Reg, vec2Reg);
-    generateTrg1Src1Instruction(cg, TR::InstOpCode::mfvsrd, node, tempReg, vec2Reg);
-    generateTrg1Src1ImmInstruction(cg, TR::InstOpCode::sradi, node, tempReg, tempReg, 3);
-    generateTrg1Src2Instruction(cg, TR::InstOpCode::subf, node, remainingReg, tempReg, remainingReg);
-    generateLabelInstruction(cg, TR::InstOpCode::b, node, resultLabel);
+        generateTrg1Src1Instruction(cg, TR::InstOpCode::mfvsrld, node, temp2Reg, vec3Reg);
+        generateTrg1Src1ImmInstruction(cg, TR::InstOpCode::sradi, node, temp2Reg, temp2Reg, 3);
+        generateTrg1Src2Instruction(cg, TR::InstOpCode::add, node, tempReg, tempReg, temp2Reg);
 
-    if (!isAtLeastP10) {
+        generateLabelInstruction(cg, TR::InstOpCode::label, node, vectorDiff16Pt2Label);
+        generateTrg1Src2Instruction(cg, TR::InstOpCode::subf, node, remainingReg, tempReg, remainingReg);
+        generateTrg1Src2Instruction(cg, TR::InstOpCode::vpkuhum, node, vec3Reg, vec1Reg, vec2Reg);
+        generateShiftLeftImmediateLong(cg, node, tempReg, tempReg, 56);
+        generateSrc3Instruction(cg, TR::InstOpCode::stxvll, node, vec3Reg, outputAddressReg, tempReg);
+        generateLabelInstruction(cg, TR::InstOpCode::b, node, resultLabel);
+
         /*
          * The incoming vec2Reg contains 8 halfwords. Each halfword corresponds to 1 input halfword.
-         * Only the first 4 have valid data. The remaining 4 can safely be garbage.
          * Each halfword is 0xFFFF if the high byte of the halfword was non-zero.
          * Otherwise, the halfword is 0x0000.
+         * The 8 halfwords are packed into 8 bytes. The high byte of each halfword is discared.
          * The number of input halfwords with a zero high byte can be determined by counting leading zeroes in vec2Reg.
-         * A shift right by 4 is then done to divide by 16 since there are 16 zero bits per input halfword element.
+         * A shift right by 3 is then done to divide by 8 since there are 8 zero bits per input halfword element.
          * This result is subtracted from remainingReg to pin point the index of the halfword with a non-zero high byte.
          * One of them is guaranteed to have a non-zero high byte so this only needs to be done once.
+         * The Latin1 halfwords found before the first non-Latin1 halfword are stored to the output array as bytes.
          * This section ends with a branch to resultLabel to calculate the final return value.
-         * This path is never taken under Power 10 so generating the instructions is unnecessary.
          */
-        generateLabelInstruction(cg, TR::InstOpCode::label, node, vectorDiff4Label);
-        if (!isAtLeastP9) {
-            /* Power 8 doesn't have a vcmpneh instruction so the bits need to be flipped. */
-            generateTrg1Src2Instruction(cg, TR::InstOpCode::vnor, node, vec2Reg, vec2Reg, vec2Reg);
-        }
+        generateLabelInstruction(cg, TR::InstOpCode::label, node, vectorDiff8Label);
+        generateTrg1Src2Instruction(cg, TR::InstOpCode::vpkuhum, node, vec2Reg, vec2Reg, vec2Reg);
         generateTrg1Src1Instruction(cg, TR::InstOpCode::vclzd, node, vec2Reg, vec2Reg);
         generateTrg1Src1Instruction(cg, TR::InstOpCode::mfvsrd, node, tempReg, vec2Reg);
-        generateTrg1Src1ImmInstruction(cg, TR::InstOpCode::sradi, node, tempReg, tempReg, 4);
+        generateTrg1Src1ImmInstruction(cg, TR::InstOpCode::sradi, node, tempReg, tempReg, 3);
         generateTrg1Src2Instruction(cg, TR::InstOpCode::subf, node, remainingReg, tempReg, remainingReg);
+        generateTrg1Src2Instruction(cg, TR::InstOpCode::vpkuhum, node, vec2Reg, vec1Reg, vec1Reg);
+        generateShiftLeftImmediateLong(cg, node, tempReg, tempReg, 56);
+        generateSrc3Instruction(cg, TR::InstOpCode::stxvll, node, vec2Reg, outputAddressReg, tempReg);
         generateLabelInstruction(cg, TR::InstOpCode::b, node, resultLabel);
+    } else {
+        /*
+         * Unrolled element by element section.
+         * 1-16 elements left to be processed at this point. At least 1 is non-Latin1.
+         * Each halfword is individually loaded, then stored back as a byte.
+         * If the high byte of the loaded halfword is non-zero, jump to resultLabel to calculcate the return value.
+         * For JDK17 the value in remainingReg does not need to be updated since 0 is returned if a non-Latin1 is found.
+         */
+        generateLabelInstruction(cg, TR::InstOpCode::label, node, scalarDiffLabel);
+
+        generateTrg1MemInstruction(cg, TR::InstOpCode::lhz, node, tempReg,
+            TR::MemoryReference::createWithDisplacement(cg, inputAddressReg, 0, 2));
+        generateTrg1Src1ImmInstruction(cg, TR::InstOpCode::andi_r, node, temp2Reg, tempReg, 0xFF00);
+        generateConditionalBranchInstruction(cg, TR::InstOpCode::bne, node, resultLabel, cr0Reg);
+        generateMemSrc1Instruction(cg, TR::InstOpCode::stb, node,
+            TR::MemoryReference::createWithDisplacement(cg, outputAddressReg, 0, 1), tempReg);
+#if JAVA_SPEC_VERSION >= 21
+        generateTrg1Src1ImmInstruction(cg, TR::InstOpCode::addi, node, remainingReg, remainingReg, -1);
+#endif /* JAVA_SPEC_VERSION >= 21 */
+
+        generateTrg1MemInstruction(cg, TR::InstOpCode::lhz, node, tempReg,
+            TR::MemoryReference::createWithDisplacement(cg, inputAddressReg, 2, 2));
+        generateTrg1Src1ImmInstruction(cg, TR::InstOpCode::andi_r, node, temp2Reg, tempReg, 0xFF00);
+        generateConditionalBranchInstruction(cg, TR::InstOpCode::bne, node, resultLabel, cr0Reg);
+        generateMemSrc1Instruction(cg, TR::InstOpCode::stb, node,
+            TR::MemoryReference::createWithDisplacement(cg, outputAddressReg, 1, 1), tempReg);
+#if JAVA_SPEC_VERSION >= 21
+        generateTrg1Src1ImmInstruction(cg, TR::InstOpCode::addi, node, remainingReg, remainingReg, -1);
+#endif /* JAVA_SPEC_VERSION >= 21 */
+
+        generateTrg1MemInstruction(cg, TR::InstOpCode::lhz, node, tempReg,
+            TR::MemoryReference::createWithDisplacement(cg, inputAddressReg, 4, 2));
+        generateTrg1Src1ImmInstruction(cg, TR::InstOpCode::andi_r, node, temp2Reg, tempReg, 0xFF00);
+        generateConditionalBranchInstruction(cg, TR::InstOpCode::bne, node, resultLabel, cr0Reg);
+        generateMemSrc1Instruction(cg, TR::InstOpCode::stb, node,
+            TR::MemoryReference::createWithDisplacement(cg, outputAddressReg, 2, 1), tempReg);
+#if JAVA_SPEC_VERSION >= 21
+        generateTrg1Src1ImmInstruction(cg, TR::InstOpCode::addi, node, remainingReg, remainingReg, -1);
+#endif /* JAVA_SPEC_VERSION >= 21 */
+
+        generateTrg1MemInstruction(cg, TR::InstOpCode::lhz, node, tempReg,
+            TR::MemoryReference::createWithDisplacement(cg, inputAddressReg, 6, 2));
+        generateTrg1Src1ImmInstruction(cg, TR::InstOpCode::andi_r, node, temp2Reg, tempReg, 0xFF00);
+        generateConditionalBranchInstruction(cg, TR::InstOpCode::bne, node, resultLabel, cr0Reg);
+        generateMemSrc1Instruction(cg, TR::InstOpCode::stb, node,
+            TR::MemoryReference::createWithDisplacement(cg, outputAddressReg, 3, 1), tempReg);
+#if JAVA_SPEC_VERSION >= 21
+        generateTrg1Src1ImmInstruction(cg, TR::InstOpCode::addi, node, remainingReg, remainingReg, -1);
+#endif /* JAVA_SPEC_VERSION >= 21 */
+
+        generateTrg1Src1ImmInstruction(cg, TR::InstOpCode::addi, node, inputAddressReg, inputAddressReg, 8);
+        generateTrg1Src1ImmInstruction(cg, TR::InstOpCode::addi, node, outputAddressReg, outputAddressReg, 4);
+        generateLabelInstruction(cg, TR::InstOpCode::b, node, scalarDiffLabel);
     }
-#endif
 
     /*
      * The following instructions tries to load 8 halfwords from the input array for the pre-Power 10 case.
      * The high byte of each halfword is checked to see if they are non-zero
-     * If the upper byte of a halfword is non-zero, this process is abaondoned.
-     * For JDK21+, the code jumps to vectorDiff8Label to locate the index of the halfword with a non-zero high byte.
-     * Otherwise, jump to resultLabel. The exact location does not need to be known since 0 will be returned.
+     * If the upper byte of a halfword is non-zero, this process is abandoned.
+     * The code jumps to scalarDiffLabel to perform the search element by element.
      * The data is compressed then then stored as 8 bytes to the output array.
      *
      * Power 9 case:
      *   lxvh8x    vec1Reg, r0, inputAddressReg      //eg. vec1Reg = 0001_0002_0003_0004_0005_0006_0007_0008
      *   vand      vec2Reg, vec1Reg, maskVecReg      //Clears the lower byte of each halfword
      *   vcmpneh.  vec2Reg, vec2Reg, constZeroVecReg //Checks if any of the high bytes are non-zero
-     *   bne       cr6Reg, vectorDiff8Label          //If any are non-zero, jump to vectorDiff8Label
+     *   bne       cr6Reg, scalarDiffLabel           //If any are non-zero, jump to scalarDiffLabel
      *   vpkuhum   vec2Reg, vec1Reg, vec1Reg         //vec2Reg = 01_02_03_04_05_06_07_08_XX_XX_XX_XX_XX_XX_XX_XX
      *   mfvsrd    tempReg, vec2Reg                  //tempReg = 01_02_03_04_05_06_07_08
      *   stdbrx    tempReg, r0, outputAddressReg     //Store the result to output. stdx used instead for BE.
@@ -14106,7 +14122,7 @@ static TR::Register *inlineIntrinsicCompress(TR::Node *node, TR::CodeGenerator *
      *   lxvw4x    vec1Reg, r0, inputAddressReg      //eg. vec1Reg = 0001_0002_0003_0004_0005_0006_0007_0008
      *   vand      vec2Reg, vec1Reg, maskVecReg      //Clears the lower byte of each halfword
      *   vcmpequh. vec2Reg, vec2Reg, constZeroVecReg //Checks if any of the high bytes are non-zero
-     *   bge       cr6Reg, vectorDiff8Label          //If any are non-zero, jump to vectorDiff8Label
+     *   bge       cr6Reg, scalarDiffLabel           //If any are non-zero, jump to scalarDiffLabel
      *   vpkuhum   vec2Reg, vec1Reg, vec1Reg         //vec2Reg = 01_02_03_04_05_06_07_08_XX_XX_XX_XX_XX_XX_XX_XX
      *   mfvsrd    tempReg, vec2Reg                  //tempReg = 01_02_03_04_05_06_07_08
      *   stdx      tempReg, r0, outputAddressReg     //Store the result to output.
@@ -14127,18 +14143,10 @@ static TR::Register *inlineIntrinsicCompress(TR::Node *node, TR::CodeGenerator *
 
         if (isAtLeastP9) {
             generateTrg1Src2Instruction(cg, TR::InstOpCode::vcmpneh_r, node, vec2Reg, vec2Reg, constZeroVecReg);
-#if JAVA_SPEC_VERSION >= 21
-            generateConditionalBranchInstruction(cg, TR::InstOpCode::bne, node, vectorDiff8Label, cr6Reg);
-#else
-            generateConditionalBranchInstruction(cg, TR::InstOpCode::bne, node, resultLabel, cr6Reg);
-#endif
+            generateConditionalBranchInstruction(cg, TR::InstOpCode::bne, node, scalarDiffLabel, cr6Reg);
         } else {
             generateTrg1Src2Instruction(cg, TR::InstOpCode::vcmpequh_r, node, vec2Reg, vec2Reg, constZeroVecReg);
-#if JAVA_SPEC_VERSION >= 21
-            generateConditionalBranchInstruction(cg, TR::InstOpCode::bge, node, vectorDiff8Label, cr6Reg);
-#else
-            generateConditionalBranchInstruction(cg, TR::InstOpCode::bge, node, resultLabel, cr6Reg);
-#endif
+            generateConditionalBranchInstruction(cg, TR::InstOpCode::bge, node, scalarDiffLabel, cr6Reg);
         }
 
         generateTrg1Src2Instruction(cg, TR::InstOpCode::vpkuhum, node, vec2Reg, vec1Reg, vec1Reg);
@@ -14186,11 +14194,7 @@ static TR::Register *inlineIntrinsicCompress(TR::Node *node, TR::CodeGenerator *
         generateTrg1Src2Instruction(cg, TR::InstOpCode::vand, node, vec2Reg, vec1Reg, maskVecReg);
 
         generateTrg1Src2Instruction(cg, TR::InstOpCode::vcmpneh_r, node, vec2Reg, vec2Reg, constZeroVecReg);
-#if JAVA_SPEC_VERSION >= 21
         generateConditionalBranchInstruction(cg, TR::InstOpCode::bne, node, vectorDiff8Label, cr6Reg);
-#else
-        generateConditionalBranchInstruction(cg, TR::InstOpCode::bne, node, resultLabel, cr6Reg);
-#endif
 
         generateTrg1Src2Instruction(cg, TR::InstOpCode::vpkuhum, node, vec2Reg, vec1Reg, vec1Reg);
         generateShiftLeftImmediateLong(cg, node, tempReg, remainingReg, 56);
@@ -14199,9 +14203,8 @@ static TR::Register *inlineIntrinsicCompress(TR::Node *node, TR::CodeGenerator *
         /*
          * The following instructions tries to load 4 halfwords from the input array.
          * The high byte of each halfword is checked to see if they are non-zero
-         * If the upper byte of a halfword is non-zero, this process is abaondoned.
-         * For JDK21+, the code jumps to vectorDiff4Label to locate the index of the halfword with a non-zero high byte.
-         * Otherwise, jump to resultLabel. The exact location does not need to be known since 0 will be returned.
+         * If the upper byte of a halfword is non-zero, this process is abandoned.
+         * The code jumps to scalarDiffLabel to perform the search element by element.
          * The data is compressed then then stored as 4 bytes to the output array.
          *
          * Power 9 Big Endian case:
@@ -14209,7 +14212,7 @@ static TR::Register *inlineIntrinsicCompress(TR::Node *node, TR::CodeGenerator *
          *   mtvsrdd   vec1Reg, tempReg, tempReg         //vec1Reg = 0001_0002_0003_0004_0001_0002_0003_0004
          *   vand      vec2Reg, vec1Reg, maskVecReg      //Clears the lower byte of each halfword
          *   vcmpneh.  vec2Reg, vec2Reg, constZeroVecReg //Checks if any of the high bytes are non-zero
-         *   bne       cr6Reg, vectorDiff4Label          //If any are non-zero, jump to vectorDiff4Label
+         *   bne       cr6Reg, scalarDiffLabel           //If any are non-zero, jump to scalarDiffLabel
          *   vpkuhum   vec2Reg, vec1Reg, vec1Reg         //vec2Reg = 01_02_03_04_01_02_03_04_XX_XX_XX_XX_XX_XX_XX_XX
          *   mfvsrwz   tempReg, vec2Reg                  //tempReg = 01_02_03_04
          *   stwx      tempReg, r0, outputAddressReg     //Store the result to output.
@@ -14221,7 +14224,7 @@ static TR::Register *inlineIntrinsicCompress(TR::Node *node, TR::CodeGenerator *
          *   vrlh      vec1Reg, vec1Reg, vec2Reg         //vec1Reg = 0001_0002_0003_0004_0001_0002_0003_0004
          *   vand      vec2Reg, vec1Reg, maskVecReg      //Clears the lower byte of each halfword
          *   vcmpneh.  vec2Reg, vec2Reg, constZeroVecReg //Checks if any of the high bytes are non-zero
-         *   bne       cr6Reg, vectorDiff4Label          //If any are non-zero, jump to vectorDiff4Label
+         *   bne       cr6Reg, scalarDiffLabel           //If any are non-zero, jump to scalarDiffLabel
          *   vpkuhum   vec2Reg, vec1Reg, vec1Reg         //vec2Reg = 01_02_03_04_01_02_03_04_XX_XX_XX_XX_XX_XX_XX_XX
          *   mfvsrwz   tempReg, vec2Reg                  //tempReg = 01_02_03_04
          *   stwbrx    tempReg, r0, outputAddressReg     //Store the result to output.
@@ -14232,7 +14235,7 @@ static TR::Register *inlineIntrinsicCompress(TR::Node *node, TR::CodeGenerator *
          *   xxpermdi  vec1Reg, vec1Reg, vec1Reg, 0      //vec1Reg = 0001_0002_0003_0004_0001_0002_0003_0004
          *   vand      vec2Reg, vec1Reg, maskVecReg      //Clears the lower byte of each halfword
          *   vcmpequh. vec2Reg, vec2Reg, constZeroVecReg //Checks if any of the high bytes are non-zero
-         *   bge       cr6Reg, vectorDiff4Label          //If any are non-zero, jump to vectorDiff4Label
+         *   bge       cr6Reg, scalarDiffLabel           //If any are non-zero, jump to scalarDiffLabel
          *   vpkuhum   vec2Reg, vec1Reg, vec1Reg         //vec2Reg = 01_02_03_04_01_02_03_04_XX_XX_XX_XX_XX_XX_XX_XX
          *   mfvsrwz   tempReg, vec2Reg                  //tempReg = 01_02_03_04
          *   stwx      tempReg, r0, outputAddressReg     //Store the result to output.
@@ -14266,18 +14269,10 @@ static TR::Register *inlineIntrinsicCompress(TR::Node *node, TR::CodeGenerator *
 
         if (isAtLeastP9) {
             generateTrg1Src2Instruction(cg, TR::InstOpCode::vcmpneh_r, node, vec2Reg, vec2Reg, constZeroVecReg);
-#if JAVA_SPEC_VERSION >= 21
-            generateConditionalBranchInstruction(cg, TR::InstOpCode::bne, node, vectorDiff4Label, cr6Reg);
-#else
-            generateConditionalBranchInstruction(cg, TR::InstOpCode::bne, node, resultLabel, cr6Reg);
-#endif
+            generateConditionalBranchInstruction(cg, TR::InstOpCode::bne, node, scalarDiffLabel, cr6Reg);
         } else {
             generateTrg1Src2Instruction(cg, TR::InstOpCode::vcmpequh_r, node, vec2Reg, vec2Reg, constZeroVecReg);
-#if JAVA_SPEC_VERSION >= 21
-            generateConditionalBranchInstruction(cg, TR::InstOpCode::bge, node, vectorDiff4Label, cr6Reg);
-#else
-            generateConditionalBranchInstruction(cg, TR::InstOpCode::bge, node, resultLabel, cr6Reg);
-#endif
+            generateConditionalBranchInstruction(cg, TR::InstOpCode::bge, node, scalarDiffLabel, cr6Reg);
         }
 
         generateTrg1Src2Instruction(cg, TR::InstOpCode::vpkuhum, node, vec2Reg, vec1Reg, vec1Reg);
@@ -14302,9 +14297,9 @@ static TR::Register *inlineIntrinsicCompress(TR::Node *node, TR::CodeGenerator *
         generateTrg1Src1ImmInstruction(cg, TR::InstOpCode::addi, node, outputAddressReg, outputAddressReg, 4);
 
         /*
-         * Unrolled byte by byte section.
+         * Unrolled element by element section.
          * 1-3 elements left to be processed at this point.
-         * They are individually loaded, then stored back as a byte.
+         * Each halfword is individually loaded, then stored back as a byte.
          * If the high byte of the loaded halfword is non-zero, jump to resultLabel to calculcate the return value.
          */
         generateLabelInstruction(cg, TR::InstOpCode::label, node, load1ElementLabel);
