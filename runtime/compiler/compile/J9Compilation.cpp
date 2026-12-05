@@ -18,6 +18,7 @@
  * [2] https://openjdk.org/legal/assembly-exception.html
  *
  * SPDX-License-Identifier: EPL-2.0 OR Apache-2.0 OR GPL-2.0-only WITH Classpath-exception-2.0 OR GPL-2.0-only WITH OpenJDK-assembly-exception-1.0
+ * Assisted-by: OpenAI Codex
  *******************************************************************************/
 
 #if defined(J9ZOS390)
@@ -222,7 +223,10 @@ J9::Compilation::Compilation(int32_t id, J9VMThread *j9vmThread, TR_FrontEnd *fe
     for (int i = 0; i < CACHED_CLASS_POINTER_COUNT; i++)
         _cachedClassPointers[i] = NULL;
 
-    if (!self()->ilGenRequest().details().supportsInvalidation()) {
+    // A class-unload assumption needs a recompilation prologue. AOT loads
+    // have no code generator and check the cached body during relocation.
+    if (!self()->ilGenRequest().details().supportsInvalidation()
+        || (self()->cg() && !self()->getRecompilationInfo())) {
         self()->getOptions()->setOption(TR_DontInlineUnloadableMethods);
     }
 
