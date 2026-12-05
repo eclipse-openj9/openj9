@@ -306,9 +306,15 @@ j9gc_initialize_parse_gc_colon(J9JavaVM *javaVM, char **scan_start)
 	}
 
 	if (try_scan(scan_start, "concurrentScavengeBackground=")) {
-		if (!scan_udata_helper(javaVM, scan_start, &extensions->concurrentScavengerBackgroundThreads, "concurrentScavengeBackground=")) {
+		UDATA value = 0;
+		if (!scan_udata_helper(javaVM, scan_start, &value, "concurrentScavengeBackground=")) {
 			goto _error;
 		}
+		if (0 == value) {
+			j9nls_printf(PORTLIB, J9NLS_ERROR, J9NLS_GC_OPTIONS_VALUE_MUST_BE_ABOVE, "concurrentScavengeBackground=", (UDATA)0);
+			goto _error;
+		}
+		extensions->concurrentScavengerBackgroundThreads = value;
 		extensions->concurrentScavengerBackgroundThreadsForced = true;
 		goto _exit;
 	}
