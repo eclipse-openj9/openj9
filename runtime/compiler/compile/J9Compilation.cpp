@@ -225,8 +225,7 @@ J9::Compilation::Compilation(int32_t id, J9VMThread *j9vmThread, TR_FrontEnd *fe
 
     // A class-unload assumption needs a recompilation prologue. AOT loads
     // have no code generator and check the cached body during relocation.
-    if (!self()->ilGenRequest().details().supportsInvalidation()
-        || (self()->cg() && !self()->getRecompilationInfo())) {
+    if (!self()->ilGenRequest().details().supportsInvalidation() || (self()->cg() && !self()->getRecompilationInfo())) {
         self()->getOptions()->setOption(TR_DontInlineUnloadableMethods);
     }
 
