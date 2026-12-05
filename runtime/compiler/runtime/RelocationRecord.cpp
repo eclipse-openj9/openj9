@@ -18,6 +18,7 @@
  * [2] https://openjdk.org/legal/assembly-exception.html
  *
  * SPDX-License-Identifier: EPL-2.0 OR Apache-2.0 OR GPL-2.0-only WITH Classpath-exception-2.0 OR GPL-2.0-only WITH OpenJDK-assembly-exception-1.0
+ * Assisted-by: OpenAI Codex
  *******************************************************************************/
 
 #include <stdint.h>
@@ -34,6 +35,7 @@
 #include "codegen/CodeGenerator.hpp"
 #include "env/FrontEnd.hpp"
 #include "codegen/PicHelpers.hpp"
+#include "codegen/PrivateLinkage.hpp"
 #include "codegen/Relocation.hpp"
 #include "compile/TRResolvedMethod.hpp"
 #include "control/Options.hpp"
@@ -537,7 +539,9 @@ TR_RelocationErrorCode TR_RelocationRecordGroup::checkInliningTable(TR_Relocatio
         OMR::RetainedMethodSet *callTargetSet = callSiteSet;
         TR_ResolvedMethod *callee = site._method;
         if (!callTargetSet->willRemainLoaded(callee)) {
-            if (restrictInlining) {
+            // The cached body may have been compiled without a recompilation prologue.
+            if (restrictInlining
+                || !J9::PrivateLinkage::LinkageInfo::get((void *)metadata->startPC)->isRecompMethodBody()) {
                 return TR_RelocationErrorCode::inlinedMethodRelocationFailure;
             }
 
