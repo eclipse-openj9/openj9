@@ -36,7 +36,7 @@
 
 	<test id="versioning a region entry preheader">
 		<command>$EXE$ $JITOPTS$ $PROGRAM$</command>
-		<output regex="yes" type="success">sink=-?[0-9]+ calls=[0-9]+ tl=16 chainSink=-1</output>
+		<output regex="yes" type="success" javaUtilPattern="yes">sink=-?[0-9]+ calls=[0-9]+ tl=16 chainSink=-1</output>
 		<output regex="no" type="failure">cannot replace the entry node</output>
 		<output regex="no" type="failure">Unhandled exception</output>
 		<output regex="no" type="failure">Assertion failed</output>
