@@ -19,6 +19,7 @@
  * [2] https://openjdk.org/legal/assembly-exception.html
  *
  * SPDX-License-Identifier: EPL-2.0 OR Apache-2.0 OR GPL-2.0-only WITH Classpath-exception-2.0 OR GPL-2.0-only WITH OpenJDK-assembly-exception-1.0
+ * Assisted-by: OpenAI Codex
  */
 
 package openj9.internal.tools.attach.target;
@@ -26,6 +27,8 @@ package openj9.internal.tools.attach.target;
 import java.io.File;
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -132,6 +135,7 @@ public class DiagnosticUtils {
 	 * Get JVM statistics
 	 */
 	private static final String DIAGNOSTICS_STAT_CLASS = "jstat.class";
+	private static final String DIAGNOSTICS_STAT_GC = "jstat.gc";
 
 	// load JVMTI agent
 	private static final String DIAGNOSTICS_LOAD_JVMTI_AGENT = "JVMTI.agent_load";
@@ -432,6 +436,56 @@ public class DiagnosticUtils {
 		return DiagnosticProperties.makeStringResult(buffer.toString());
 	}
 
+	private static DiagnosticProperties getJstatGC(String diagnosticCommand) {
+		try {
+			/* java.management is optional and java.base cannot depend on it. */
+			ClassLoader managementLoader = null;
+/*[IF JAVA_SPEC_VERSION >= 9]*/
+			managementLoader = jdk.internal.module.Modules.loadModule("java.management").getClassLoader();
+/*[ENDIF] JAVA_SPEC_VERSION >= 9 */
+			Class<?> factory = Class.forName("java.lang.management.ManagementFactory", true, managementLoader);
+			Class<?> memoryBean = Class.forName("java.lang.management.MemoryMXBean", true, managementLoader);
+			Class<?> memoryUsage = Class.forName("java.lang.management.MemoryUsage", true, managementLoader);
+			Class<?> collectorBean = Class.forName("java.lang.management.GarbageCollectorMXBean", true, managementLoader);
+			Class<?> managerBean = Class.forName("java.lang.management.MemoryManagerMXBean", true, managementLoader);
+
+			Object memory = factory.getMethod("getMemoryMXBean").invoke(null);
+			Object heap = memoryBean.getMethod("getHeapMemoryUsage").invoke(memory);
+			long used = ((Long) memoryUsage.getMethod("getUsed").invoke(heap)).longValue();
+			long committed = ((Long) memoryUsage.getMethod("getCommitted").invoke(heap)).longValue();
+			long max = ((Long) memoryUsage.getMethod("getMax").invoke(heap)).longValue();
+			Iterable<?> collectors = (Iterable<?>) factory.getMethod("getGarbageCollectorMXBeans").invoke(null);
+			Method getName = managerBean.getMethod("getName");
+			Method getCount = collectorBean.getMethod("getCollectionCount");
+			Method getTime = collectorBean.getMethod("getCollectionTime");
+
+			StringWriter buffer = new StringWriter();
+			PrintWriter printer = new PrintWriter(buffer);
+			printer.println("Heap used (bytes)  Heap committed (bytes)  Heap max (bytes)");
+			printer.printf("%17s  %22s  %16s%n%n", jstatValue(used), jstatValue(committed), jstatValue(max));
+			printer.println("Collector                         Collections  Collection time (ms)");
+			for (Object collector : collectors) {
+				String name = (String) getName.invoke(collector);
+				long count = ((Long) getCount.invoke(collector)).longValue();
+				long time = ((Long) getTime.invoke(collector)).longValue();
+				printer.printf("%-32s  %11s  %20s%n", name, jstatValue(count), jstatValue(time));
+			}
+			printer.flush();
+			return DiagnosticProperties.makeStringResult(buffer.toString());
+		} catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+			Throwable cause = (e instanceof InvocationTargetException) ? e.getCause() : e;
+			if (null == cause) {
+				cause = e;
+			}
+			IPC.logMessage("Unable to obtain jstat GC statistics: ", cause.toString());
+			return DiagnosticProperties.makeErrorProperties("Unable to obtain GC statistics from java.management: " + cause);
+		}
+	}
+
+	private static String jstatValue(long value) {
+		return (-1 == value) ? "N/A" : Long.toString(value);
+	}
+
 	private static DiagnosticProperties loadJVMTIAgent(String diagnosticCommand) {
 		DiagnosticProperties result;
 		String[] parts = diagnosticCommand.split(DIAGNOSTICS_OPTION_SEPARATOR);
@@ -590,6 +644,9 @@ public class DiagnosticUtils {
 			+ FORMAT_PREFIX + DIAGNOSTICS_STAT_CLASS + "%n"
 			+ "NOTE: this utility might significantly affect the performance of the target VM.%n";
 
+	private static final String DIAGNOSTICS_JSTAT_GC_HELP = "Show JVM garbage collection and heap statistics.%n"
+			+ FORMAT_PREFIX + DIAGNOSTICS_STAT_GC + "%n";
+
 	private static final String DIAGNOSTICS_LOAD_JVMTI_AGENT_HELP = "Load JVMTI agent.%n"
 			+ FORMAT_PREFIX + DIAGNOSTICS_LOAD_JVMTI_AGENT + " <agentLibrary> [<agent option>]%n"
 			+ "          agentLibrary: the absolute path of the agent%n"
@@ -646,6 +703,9 @@ public class DiagnosticUtils {
 
 		commandTable.put(DIAGNOSTICS_STAT_CLASS, DiagnosticUtils::getJstatClass);
 		helpTable.put(DIAGNOSTICS_STAT_CLASS, DIAGNOSTICS_JSTAT_CLASS_HELP);
+
+		commandTable.put(DIAGNOSTICS_STAT_GC, DiagnosticUtils::getJstatGC);
+		helpTable.put(DIAGNOSTICS_STAT_GC, DIAGNOSTICS_JSTAT_GC_HELP);
 
 		commandTable.put(DIAGNOSTICS_LOAD_JVMTI_AGENT, DiagnosticUtils::loadJVMTIAgent);
 		helpTable.put(DIAGNOSTICS_LOAD_JVMTI_AGENT, DIAGNOSTICS_LOAD_JVMTI_AGENT_HELP);
