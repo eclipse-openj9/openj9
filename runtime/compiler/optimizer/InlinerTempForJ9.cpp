@@ -5908,8 +5908,7 @@ TR_InlinerFailureReason TR_J9InlinerPolicy::checkIfTargetInlineable(TR_CallTarge
         || rm == TR::java_lang_String_decompressedArrayCopy_CICII || rm == TR::java_lang_Math_max_D
         || rm == TR::java_lang_Math_min_D ||
         // DAA Intrinsic methods will get reduced if intrinsics are on, so don't consider it as a target
-        (TR_ResolvedJ9Method::isDAAMarshallingIntrinsicMethod(rm)
-            && !comp->getOption(TR_DisableMarshallingIntrinsics))
+        (TR_ResolvedJ9Method::isDAAMarshallingIntrinsicMethod(rm) && !comp->getOption(TR_DisableMarshallingIntrinsics))
         || (TR_ResolvedJ9Method::isDAAPackedDecimalIntrinsicMethod(rm)
             && !comp->getOption(TR_DisablePackedDecimalIntrinsics))
         ||
