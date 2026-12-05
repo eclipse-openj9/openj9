@@ -9546,22 +9546,20 @@ bool TR_ResolvedJ9Method::isFieldFlattened(TR::Compilation *comp, int32_t cpInde
         fieldShape);
 }
 
-bool TR_ResolvedJ9Method::isDAAExternalDecimalWrapperMethod()
+bool TR_ResolvedJ9Method::isDAAExternalDecimalWrapperMethod(TR::RecognizedMethod rm)
 {
     // DAA External Decimal check method
-    return (
-        this->TR_ResolvedMethod::getRecognizedMethod() == TR::com_ibm_dataaccess_ExternalDecimal_checkExternalDecimal);
+    return (rm == TR::com_ibm_dataaccess_ExternalDecimal_checkExternalDecimal);
 }
 
-bool TR_ResolvedJ9Method::isDAAWrapperMethod()
+bool TR_ResolvedJ9Method::isDAAWrapperMethod(TR::RecognizedMethod rm)
 {
-    return isDAAMarshallingWrapperMethod() || isDAAPackedDecimalWrapperMethod() || isDAAExternalDecimalWrapperMethod();
+    return isDAAMarshallingWrapperMethod(rm) || isDAAPackedDecimalWrapperMethod(rm)
+        || isDAAExternalDecimalWrapperMethod(rm);
 }
 
-bool TR_ResolvedJ9Method::isDAAMarshallingWrapperMethod()
+bool TR_ResolvedJ9Method::isDAAMarshallingWrapperMethod(TR::RecognizedMethod rm)
 {
-    TR::RecognizedMethod rm = this->TR_ResolvedMethod::getRecognizedMethod();
-
     if (rm == TR::com_ibm_dataaccess_ByteArrayMarshaller_writeShort
         || rm == TR::com_ibm_dataaccess_ByteArrayMarshaller_writeShortLength ||
 
@@ -9591,10 +9589,8 @@ bool TR_ResolvedJ9Method::isDAAMarshallingWrapperMethod()
     return false;
 }
 
-bool TR_ResolvedJ9Method::isDAAPackedDecimalWrapperMethod()
+bool TR_ResolvedJ9Method::isDAAPackedDecimalWrapperMethod(TR::RecognizedMethod rm)
 {
-    TR::RecognizedMethod rm = this->TR_ResolvedMethod::getRecognizedMethod();
-
     if ( // DAA Packed Decimal arithmetic methods
         rm == TR::com_ibm_dataaccess_PackedDecimal_addPackedDecimal
         || rm == TR::com_ibm_dataaccess_PackedDecimal_subtractPackedDecimal
@@ -9691,23 +9687,20 @@ bool TR_ResolvedJ9Method::isDAAPackedDecimalWrapperMethod()
     return false;
 }
 
-bool TR_ResolvedJ9Method::isDAAExternalDecimalIntrinsicMethod()
+bool TR_ResolvedJ9Method::isDAAExternalDecimalIntrinsicMethod(TR::RecognizedMethod rm)
 {
     // DAA External Decimal check method
-    return (
-        this->TR_ResolvedMethod::getRecognizedMethod() == TR::com_ibm_dataaccess_ExternalDecimal_checkExternalDecimal_);
+    return (rm == TR::com_ibm_dataaccess_ExternalDecimal_checkExternalDecimal_);
 }
 
-bool TR_ResolvedJ9Method::isDAAIntrinsicMethod()
+bool TR_ResolvedJ9Method::isDAAIntrinsicMethod(TR::RecognizedMethod rm)
 {
-    return isDAAMarshallingIntrinsicMethod() || isDAAPackedDecimalIntrinsicMethod()
-        || isDAAExternalDecimalIntrinsicMethod();
+    return isDAAMarshallingIntrinsicMethod(rm) || isDAAPackedDecimalIntrinsicMethod(rm)
+        || isDAAExternalDecimalIntrinsicMethod(rm);
 }
 
-bool TR_ResolvedJ9Method::isDAAMarshallingIntrinsicMethod()
+bool TR_ResolvedJ9Method::isDAAMarshallingIntrinsicMethod(TR::RecognizedMethod rm)
 {
-    TR::RecognizedMethod rm = this->TR_ResolvedMethod::getRecognizedMethod();
-
     if (rm == TR::com_ibm_dataaccess_ByteArrayMarshaller_writeShort_
         || rm == TR::com_ibm_dataaccess_ByteArrayMarshaller_writeShortLength_ ||
 
@@ -9737,10 +9730,8 @@ bool TR_ResolvedJ9Method::isDAAMarshallingIntrinsicMethod()
     return false;
 }
 
-bool TR_ResolvedJ9Method::isDAAPackedDecimalIntrinsicMethod()
+bool TR_ResolvedJ9Method::isDAAPackedDecimalIntrinsicMethod(TR::RecognizedMethod rm)
 {
-    TR::RecognizedMethod rm = this->TR_ResolvedMethod::getRecognizedMethod();
-
     if ( // DAA Packed Decimal arithmetic methods
         rm == TR::com_ibm_dataaccess_PackedDecimal_addPackedDecimal_
         || rm == TR::com_ibm_dataaccess_PackedDecimal_subtractPackedDecimal_
