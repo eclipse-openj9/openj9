@@ -606,10 +606,10 @@ void J9::OptionsPostRestore::preProcessInternalCompilerOptions()
     _argIndexMergeOptionsDisabled = FIND_AND_CONSUME_RESTORE_ARG(EXACT_MATCH,
         J9::Options::getExternalOptionString(J9::ExternalOptions::XXminusMergeCompilerOptions), 0);
 
-    uint32_t argIndexDisableMemoryDisclaim = FIND_AND_CONSUME_RESTORE_ARG(EXACT_MATCH,
+    int32_t argIndexDisableMemoryDisclaim = FIND_AND_CONSUME_RESTORE_ARG(EXACT_MATCH,
         J9::Options::getExternalOptionString(J9::ExternalOptions::XXminusMemoryDisclaim), 0);
 
-    uint32_t argIndexMemoryDisclaim = FIND_AND_CONSUME_RESTORE_ARG(EXACT_MATCH,
+    int32_t argIndexMemoryDisclaim = FIND_AND_CONSUME_RESTORE_ARG(EXACT_MATCH,
         J9::Options::getExternalOptionString(J9::ExternalOptions::XXplusMemoryDisclaim), 0);
 
     if (argIndexDisableMemoryDisclaim > argIndexMemoryDisclaim) {
