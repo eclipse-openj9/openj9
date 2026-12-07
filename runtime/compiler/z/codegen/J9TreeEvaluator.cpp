@@ -583,7 +583,7 @@ TR::Register *J9::Z::TreeEvaluator::inlineStringLatin1CompareToUTF16Values(TR::N
     TR::Register *len1Reg = cg->evaluate(len1Node);
     TR::Register *len2Reg = cg->evaluate(len2Node);
 
-    TR_S390ScratchRegisterManager *srm = cg->generateScratchRegisterManager(2);
+    TR_S390ScratchRegisterManager *srm = cg->generateScratchRegisterManager(3);
 
     // Allocate dedicated GPRs (reuse limReg for len2 zero-extension at returnLenDiffLabel)
     TR::Register *limReg = cg->allocateRegister();
@@ -689,6 +689,7 @@ TR::Register *J9::Z::TreeEvaluator::inlineStringLatin1CompareToUTF16Values(TR::N
     generateS390LabelInstruction(cg, TR::InstOpCode::label, node, vectorLoopLabel);
 
     TR::Register *vLatin1Chunk = srm->findOrCreateScratchRegister(TR_VRF);
+    TR::Register *vCompareResult = srm->findOrCreateScratchRegister(TR_VRF);
 
     // Load chunk A (chars [index, index+8)).
     generateVRXInstruction(cg, TR::InstOpCode::VL, node, vLatin1Chunk,
@@ -698,19 +699,18 @@ TR::Register *J9::Z::TreeEvaluator::inlineStringLatin1CompareToUTF16Values(TR::N
     // Expand and compare chunk A
     generateVRRaInstruction(cg, TR::InstOpCode::VUPLH, node, vLatin1Expanded, vLatin1Chunk, 0, 0, 0, 0);
     // vLatin1Chunk is not read after VUPLH; reuse as VCEQ destination (value discarded)
-    generateVRRbInstruction(cg, TR::InstOpCode::VCEQ, node, vLatin1Chunk, vLatin1Expanded, vUTF16, 1, 1);
+    generateVRRbInstruction(cg, TR::InstOpCode::VCEQ, node, vCompareResult, vLatin1Expanded, vUTF16, 1, 1);
     generateS390BranchInstruction(cg, TR::InstOpCode::BRC, TR::InstOpCode::COND_MASK5, node, foundDifferenceLabel);
 
-    // Load, expand, and compare chunk B using the registers released by chunk A.
-    generateVRXInstruction(cg, TR::InstOpCode::VL, node, vLatin1Chunk,
-        generateS390MemoryReference(latin1ArrayReg, 8, cg));
+    // Expand and compare chunk B using VUPLL on vLatin1Chunk
     generateVRXInstruction(cg, TR::InstOpCode::VL, node, vUTF16, generateS390MemoryReference(utf16ArrayReg, 16, cg));
-    generateVRRaInstruction(cg, TR::InstOpCode::VUPLH, node, vLatin1Expanded, vLatin1Chunk, 0, 0, 0, 0);
+    generateVRRaInstruction(cg, TR::InstOpCode::VUPLL, node, vLatin1Expanded, vLatin1Chunk, 0, 0, 0, 0);
     // vLatin1Chunk is not read after VUPLH; reuse as VCEQ destination (value discarded).
-    generateVRRbInstruction(cg, TR::InstOpCode::VCEQ, node, vLatin1Chunk, vLatin1Expanded, vUTF16, 1, 1);
+    generateVRRbInstruction(cg, TR::InstOpCode::VCEQ, node, vCompareResult, vLatin1Expanded, vUTF16, 1, 1);
     generateS390BranchInstruction(cg, TR::InstOpCode::BRC, TR::InstOpCode::COND_MASK5, node, foundDifferenceBLabel);
 
     srm->reclaimScratchRegister(vLatin1Chunk);
+    srm->reclaimScratchRegister(vCompareResult);
 
     // Advance index and pointers by 16 chars / 32 UTF-16 bytes
     generateRILInstruction(cg, TR::InstOpCode::AGFI, node, indexReg, 16);
