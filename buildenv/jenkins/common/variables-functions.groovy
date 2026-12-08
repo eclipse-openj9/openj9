@@ -1215,11 +1215,6 @@ def convert_url(value) {
         return value.replace(':', '/').replace('git@', 'https://')
     }
 
-    if ((value && value.startsWith('https://')) && USER_CREDENTIALS_ID) {
-        // private repos, have credentials, use SSH protocol
-        return value.replace('https://', 'git@').replaceFirst('/', ':')
-    }
-
     return value
 }
 
