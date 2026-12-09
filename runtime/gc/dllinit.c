@@ -111,6 +111,7 @@ J9VMDllMain(J9JavaVM *vm, IDATA stage, void *reserved)
 		case LIBRARIES_ONUNLOAD :
 		case JVM_EXIT_STAGE:
 			if (J9_IS_GCCONTAINERHEURISTICS(vm)
+				&& (NULL != vm->mainThread)
 				&& J9_ARE_ANY_BITS_SET(vm->extendedRuntimeFlags2, J9_EXTENDED_RUNTIME2_ENABLE_PORTABLE_SHARED_CACHE)
 			) {
 				j9gc_storeGCHints(vm->mainThread);
