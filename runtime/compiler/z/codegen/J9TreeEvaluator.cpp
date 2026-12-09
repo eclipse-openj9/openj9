@@ -563,6 +563,300 @@ TR::Register *J9::Z::TreeEvaluator::inlineStringLatin1Inflate(TR::Node *node, TR
     return charArrayReferenceRegister;
 }
 
+/* \brief
+ *
+ * This method inlines private static int compareToUTF16Values(byte[] value, byte[] other, int len1, int len2).
+ * It performs vector acceleration for larger strings, and generates inlined GPR instructions for shorter strings.
+ * Returns: c1 - c2 if characters differ, or len1 - len2 if all compared characters are equal
+ */
+
+TR::Register *J9::Z::TreeEvaluator::inlineStringLatin1CompareToUTF16Values(TR::Node *node, TR::CodeGenerator *cg)
+{
+    TR::Node *latin1ArrayNode = node->getChild(0);
+    TR::Node *utf16ArrayNode = node->getChild(1);
+    TR::Node *len1Node = node->getChild(2);
+    TR::Node *len2Node = node->getChild(3);
+
+    // Evaluate all child nodes
+    TR::Register *latin1ArrayReg = cg->gprClobberEvaluate(latin1ArrayNode);
+    TR::Register *utf16ArrayReg = cg->gprClobberEvaluate(utf16ArrayNode);
+    TR::Register *len1Reg = cg->evaluate(len1Node);
+    TR::Register *len2Reg = cg->evaluate(len2Node);
+
+    TR_S390ScratchRegisterManager *srm = cg->generateScratchRegisterManager(3);
+
+    // Allocate dedicated GPRs (reuse limReg for len2 zero-extension at returnLenDiffLabel)
+    TR::Register *limReg = cg->allocateRegister();
+    TR::Register *resultReg = cg->allocateRegister();
+
+    // Allocate dedicated VRFs BEFORE ICF region to avoid allocation inside ICF
+    TR::Register *vLatin1Expanded = cg->allocateRegister(TR_VRF);
+    TR::Register *vUTF16 = cg->allocateRegister(TR_VRF);
+
+    // Array header offset
+    int32_t offsetToDataElements = TR::Compiler->om.contiguousArrayHeaderSizeInBytes();
+
+#ifdef J9VM_GC_SPARSE_HEAP_ALLOCATION
+    if (TR::Compiler->om.isOffHeapAllocationEnabled()) {
+        // Load first data element address for Latin1 array
+        generateRXInstruction(cg, TR::InstOpCode::getLoadOpCode(), node, latin1ArrayReg,
+            generateS390MemoryReference(latin1ArrayReg, cg->comp()->fej9()->getOffsetOfContiguousDataAddrField(), cg));
+
+        // Load first data element address for UTF16 array
+        generateRXInstruction(cg, TR::InstOpCode::getLoadOpCode(), node, utf16ArrayReg,
+            generateS390MemoryReference(utf16ArrayReg, cg->comp()->fej9()->getOffsetOfContiguousDataAddrField(), cg));
+
+        offsetToDataElements = 0;
+    }
+#endif /* J9VM_GC_SPARSE_HEAP_ALLOCATION */
+
+    TR::LabelSymbol *cFlowRegionStart = generateLabelSymbol(cg);
+    TR::LabelSymbol *cFlowRegionEnd = generateLabelSymbol(cg);
+    TR::LabelSymbol *vectorLoopLabel = generateLabelSymbol(cg);
+    TR::LabelSymbol *residualLabel = generateLabelSymbol(cg);
+    TR::LabelSymbol *smallResidualLabel = generateLabelSymbol(cg);
+    TR::LabelSymbol *returnLenDiffLabel = generateLabelSymbol(cg);
+    TR::LabelSymbol *foundDifferenceLabel = generateLabelSymbol(cg);
+    TR::LabelSymbol *foundDifferenceBLabel = generateLabelSymbol(cg);
+    TR::LabelSymbol *minDoneLabel = generateLabelSymbol(cg);
+    TR::LabelSymbol *gprFastPathLabel = generateLabelSymbol(cg);
+
+    cFlowRegionStart->setStartInternalControlFlow();
+    cFlowRegionEnd->setEndInternalControlFlow();
+
+    generateS390LabelInstruction(cg, TR::InstOpCode::label, node, cFlowRegionStart);
+
+    /*
+     * Calculate lim = min(len1, len2)
+     * Pre-load limReg with len1 (zero-extended); overwrite with len2 only if len2 < len1.
+     * CRJ fuses the compare and conditional branch into one instruction.
+     */
+    generateRRInstruction(cg, TR::InstOpCode::LLGFR, node, limReg, len1Reg);
+    generateS390CompareAndBranchInstruction(cg, TR::InstOpCode::CR, node, len1Reg, len2Reg, TR::InstOpCode::COND_BL,
+        minDoneLabel, false, false);
+    generateRRInstruction(cg, TR::InstOpCode::LLGFR, node, limReg, len2Reg);
+    generateS390LabelInstruction(cg, TR::InstOpCode::label, node, minDoneLabel);
+
+    /*
+     * Early exit if lim == 0 (at least one string is empty).
+     * Skips pointer advances and all loop setup overhead.
+     */
+    generateRIEInstruction(cg, TR::InstOpCode::CGIJ, node, limReg, static_cast<int8_t>(0), returnLenDiffLabel,
+        TR::InstOpCode::COND_BE);
+
+    /*
+     * Advance array pointers past the header. After each loop iteration latin1ArrayReg and
+     * utf16ArrayReg are bumped in lock-step, so at any point they point at the next
+     * uncompared Latin1 / UTF-16 character. This lets the residual and diff paths use the
+     * working pointers directly, avoiding the need for an index or original save registers.
+     */
+    generateRXInstruction(cg, TR::InstOpCode::getLoadAddressOpCode(), node, latin1ArrayReg,
+        generateS390MemoryReference(latin1ArrayReg, offsetToDataElements, cg));
+    generateRXInstruction(cg, TR::InstOpCode::getLoadAddressOpCode(), node, utf16ArrayReg,
+        generateS390MemoryReference(utf16ArrayReg, offsetToDataElements, cg));
+
+    /*
+     * GPR fast path for lim in [1,7]: skip all vector setup overhead (~17 instructions).
+     * latin1ArrayReg and utf16ArrayReg already point past the header at this point.
+     * lim=0 was already caught above; CGIJ with COND_BL catches lim in [1,7].
+     */
+    generateRIEInstruction(cg, TR::InstOpCode::CGIJ, node, limReg, (int8_t)8, gprFastPathLabel,
+        TR::InstOpCode::COND_BL);
+
+    /*
+     * Calculate the number of 16-character vector loop iterations as lim / 16.
+     * resultReg is idle until it receives its final value at one of the two exits;
+     * use it as the BRCT loop counter to avoid a dedicated register.
+     * SRAG sets CC=0 when the result is zero (lim < 16), so no separate compare is needed.
+     */
+    generateRSInstruction(cg, TR::InstOpCode::SRAG, node, resultReg, limReg, 4);
+    generateS390BranchInstruction(cg, TR::InstOpCode::BRC, TR::InstOpCode::COND_BE, node, residualLabel);
+
+    // Main loop - Process 16 characters per iteration (2x unrolled).
+    generateS390LabelInstruction(cg, TR::InstOpCode::label, node, vectorLoopLabel);
+
+    TR::Register *vLatin1Chunk = srm->findOrCreateScratchRegister(TR_VRF);
+    TR::Register *vCompareResult = srm->findOrCreateScratchRegister(TR_VRF);
+
+    // Load chunk A (the first 8 chars of the current 16-char block).
+    generateVRXInstruction(cg, TR::InstOpCode::VL, node, vLatin1Chunk,
+        generateS390MemoryReference(latin1ArrayReg, 0, cg));
+    generateVRXInstruction(cg, TR::InstOpCode::VL, node, vUTF16, generateS390MemoryReference(utf16ArrayReg, 0, cg));
+
+    // Expand and compare chunk A
+    generateVRRaInstruction(cg, TR::InstOpCode::VUPLH, node, vLatin1Expanded, vLatin1Chunk, 0, 0, 0, 0);
+    // vLatin1Chunk is not read after VUPLH; reuse as VCEQ destination (value discarded)
+    generateVRRbInstruction(cg, TR::InstOpCode::VCEQ, node, vCompareResult, vLatin1Expanded, vUTF16, 1, 1);
+    generateS390BranchInstruction(cg, TR::InstOpCode::BRC, TR::InstOpCode::COND_MASK5, node, foundDifferenceLabel);
+
+    // Expand and compare chunk B using VUPLL on vLatin1Chunk
+    generateVRXInstruction(cg, TR::InstOpCode::VL, node, vUTF16, generateS390MemoryReference(utf16ArrayReg, 16, cg));
+    generateVRRaInstruction(cg, TR::InstOpCode::VUPLL, node, vLatin1Expanded, vLatin1Chunk, 0, 0, 0, 0);
+    // vLatin1Chunk is not read after VUPLH; reuse as VCEQ destination (value discarded).
+    generateVRRbInstruction(cg, TR::InstOpCode::VCEQ, node, vCompareResult, vLatin1Expanded, vUTF16, 1, 1);
+    generateS390BranchInstruction(cg, TR::InstOpCode::BRC, TR::InstOpCode::COND_MASK5, node, foundDifferenceBLabel);
+
+    srm->reclaimScratchRegister(vLatin1Chunk);
+    srm->reclaimScratchRegister(vCompareResult);
+
+    // Advance pointers by 16 chars / 32 UTF-16 bytes and loop while iterations remain
+    generateRXInstruction(cg, TR::InstOpCode::getLoadAddressOpCode(), node, latin1ArrayReg,
+        generateS390MemoryReference(latin1ArrayReg, 16, cg));
+    generateRXInstruction(cg, TR::InstOpCode::getLoadAddressOpCode(), node, utf16ArrayReg,
+        generateS390MemoryReference(utf16ArrayReg, 32, cg));
+    generateS390BranchInstruction(cg, TR::InstOpCode::BRCT, node, resultReg, vectorLoopLabel);
+
+    /*
+     * Two-stage residual: handle 0-15 remaining characters after the 16-char loop.
+     * The residual length is lim % 16, i.e. the low 4 bits of lim. NILF sets CC=0 when it is zero.
+     */
+    generateS390LabelInstruction(cg, TR::InstOpCode::label, node, residualLabel);
+
+    generateRILInstruction(cg, TR::InstOpCode::NILF, node, limReg, 15);
+
+    // No residual — all done
+    generateS390BranchInstruction(cg, TR::InstOpCode::BRC, TR::InstOpCode::COND_BE, node, returnLenDiffLabel);
+
+    // If residual < 8, use the existing GPR path.
+    generateRIEInstruction(cg, TR::InstOpCode::CGIJ, node, limReg, static_cast<int8_t>(8), smallResidualLabel,
+        TR::InstOpCode::COND_BL);
+
+    // First residual stage: process the first 8 of 8–15 remaining characters with a full VL.
+    TR::Register *vResidualLatin1 = srm->findOrCreateScratchRegister(TR_VRF);
+    generateVRXInstruction(cg, TR::InstOpCode::VL, node, vResidualLatin1,
+        generateS390MemoryReference(latin1ArrayReg, 0, cg));
+    generateVRRaInstruction(cg, TR::InstOpCode::VUPLH, node, vLatin1Expanded, vResidualLatin1, 0, 0, 0, 0);
+    generateVRXInstruction(cg, TR::InstOpCode::VL, node, vUTF16, generateS390MemoryReference(utf16ArrayReg, 0, cg));
+    generateVRRbInstruction(cg, TR::InstOpCode::VCEQ, node, vResidualLatin1, vLatin1Expanded, vUTF16, 1, 1);
+    generateS390BranchInstruction(cg, TR::InstOpCode::BRC, TR::InstOpCode::COND_MASK5, node, foundDifferenceLabel);
+    srm->reclaimScratchRegister(vResidualLatin1);
+
+    generateRXInstruction(cg, TR::InstOpCode::getLoadAddressOpCode(), node, latin1ArrayReg,
+        generateS390MemoryReference(latin1ArrayReg, 8, cg));
+    generateRXInstruction(cg, TR::InstOpCode::getLoadAddressOpCode(), node, utf16ArrayReg,
+        generateS390MemoryReference(utf16ArrayReg, 16, cg));
+
+    /*
+     * Remaining 0-7 characters. Both paths into here have lim % 16 in [0,15] with the 8-char stage
+     * already applied when it was >= 8, so the remaining count is lim % 8. NILF sets CC=0 when zero.
+     * Falls through into the GPR path below.
+     */
+    generateS390LabelInstruction(cg, TR::InstOpCode::label, node, smallResidualLabel);
+    generateRILInstruction(cg, TR::InstOpCode::NILF, node, limReg, 7);
+    generateS390BranchInstruction(cg, TR::InstOpCode::BRC, TR::InstOpCode::COND_BE, node, returnLenDiffLabel);
+
+    /*
+     * GPR fast path: a scalar loop over the remaining limReg characters, reached when lim in [1,7]
+     * or by falling through from above with the remaining character count in limReg.
+     * latin1ArrayReg / utf16ArrayReg point past the header; limReg is the BRCT loop counter.
+     * Each character is loaded with LLGC (zero-extend byte) and LLGH (zero-extend halfword).
+     * SGR sets CC, so on a mismatch resultReg already holds c1-c2 and we branch straight to the end.
+     * When all characters are equal, BRCT falls through to returnLenDiffLabel.
+     */
+    generateS390LabelInstruction(cg, TR::InstOpCode::label, node, gprFastPathLabel);
+
+    TR::Register *c2Reg = srm->findOrCreateScratchRegister();
+
+    generateRXInstruction(cg, TR::InstOpCode::LLGC, node, resultReg,
+        generateS390MemoryReference(latin1ArrayReg, 0, cg));
+    generateRXInstruction(cg, TR::InstOpCode::LLGH, node, c2Reg, generateS390MemoryReference(utf16ArrayReg, 0, cg));
+    generateRRInstruction(cg, TR::InstOpCode::SGR, node, resultReg, c2Reg);
+    generateS390BranchInstruction(cg, TR::InstOpCode::BRC, TR::InstOpCode::COND_BNE, node, cFlowRegionEnd);
+    generateRXInstruction(cg, TR::InstOpCode::getLoadAddressOpCode(), node, latin1ArrayReg,
+        generateS390MemoryReference(latin1ArrayReg, 1, cg));
+    generateRXInstruction(cg, TR::InstOpCode::getLoadAddressOpCode(), node, utf16ArrayReg,
+        generateS390MemoryReference(utf16ArrayReg, 2, cg));
+    generateS390BranchInstruction(cg, TR::InstOpCode::BRCT, node, limReg, gprFastPathLabel);
+
+    srm->reclaimScratchRegister(c2Reg);
+
+    /*
+     * All chars equal (or lim=0): return len1 - len2
+     * Use LLGFR to zero-extend 32-bit int parameters to 64-bit.
+     * Reuse limReg for len2 zero-extension.
+     */
+    generateS390LabelInstruction(cg, TR::InstOpCode::label, node, returnLenDiffLabel);
+    generateRRInstruction(cg, TR::InstOpCode::LLGFR, node, resultReg, len1Reg);
+    generateRRInstruction(cg, TR::InstOpCode::LLGFR, node, limReg, len2Reg);
+    generateRRInstruction(cg, TR::InstOpCode::SGR, node, resultReg, limReg);
+    generateS390BranchInstruction(cg, TR::InstOpCode::BRC, TR::InstOpCode::COND_BRC, node, cFlowRegionEnd);
+
+    /*
+     * FOUND DIFFERENCE (chunk B): adjust array pointers to match chunk A layout, then fall
+     * through to the shared diff-extraction path below, which addresses relative to the pointers.
+     */
+    generateS390LabelInstruction(cg, TR::InstOpCode::label, node, foundDifferenceBLabel);
+    generateRXInstruction(cg, TR::InstOpCode::getLoadAddressOpCode(), node, latin1ArrayReg,
+        generateS390MemoryReference(latin1ArrayReg, 8, cg));
+    generateRXInstruction(cg, TR::InstOpCode::getLoadAddressOpCode(), node, utf16ArrayReg,
+        generateS390MemoryReference(utf16ArrayReg, 16, cg));
+
+    /*
+     * FOUND DIFFERENCE (chunk A, or chunk B via fall-through above):
+     * vLatin1Expanded and vUTF16 are set correctly for whichever chunk mismatched.
+     */
+    generateS390LabelInstruction(cg, TR::InstOpCode::label, node, foundDifferenceLabel);
+
+    TR::Register *vDiffMask = srm->findOrCreateScratchRegister(TR_VRF);
+    TR::Register *diffCharReg = srm->findOrCreateScratchRegister();
+
+    // vDiffMask is used for VFENE's result.
+    generateVRRbInstruction(cg, TR::InstOpCode::VFENE, node, vDiffMask, vLatin1Expanded, vUTF16, 0, 1);
+
+    // Extract byte index from vector element 7
+    generateVRScInstruction(cg, TR::InstOpCode::VLGV, node, resultReg, vDiffMask, generateS390MemoryReference(7, cg),
+        0);
+    srm->reclaimScratchRegister(vDiffMask);
+
+    // Convert byte index to character index (divide by 2). This is the within-chunk offset from
+    // latin1ArrayReg / utf16ArrayReg to the differing character.
+    generateRSInstruction(cg, TR::InstOpCode::SRLG, node, resultReg, resultReg, 1);
+
+    // Load c1: LLGC diffCharReg, (latin1ArrayReg + within-chunk offset). LLGC zero-extends to 64 bits.
+    generateRXInstruction(cg, TR::InstOpCode::LLGC, node, diffCharReg,
+        generateS390MemoryReference(latin1ArrayReg, resultReg, 0, cg));
+
+    // Load c2: LLGH resultReg, (utf16ArrayReg + within-chunk offset * 2)
+    generateRSInstruction(cg, TR::InstOpCode::SLLG, node, resultReg, resultReg, 1);
+    generateRXInstruction(cg, TR::InstOpCode::LLGH, node, resultReg,
+        generateS390MemoryReference(utf16ArrayReg, resultReg, 0, cg));
+
+    // Compute difference: c1 - c2
+    generateRRInstruction(cg, TR::InstOpCode::SGR, node, diffCharReg, resultReg);
+    generateRRInstruction(cg, TR::InstOpCode::LGR, node, resultReg, diffCharReg);
+    srm->reclaimScratchRegister(diffCharReg);
+
+    // END LOOP
+    TR::RegisterDependencyConditions *dependencies
+        = new (cg->trHeapMemory()) TR::RegisterDependencyConditions(0, 8 + srm->numAvailableRegisters(), cg);
+    dependencies->addPostConditionIfNotAlreadyInserted(latin1ArrayReg, TR::RealRegister::AssignAny);
+    dependencies->addPostConditionIfNotAlreadyInserted(utf16ArrayReg, TR::RealRegister::AssignAny);
+    dependencies->addPostConditionIfNotAlreadyInserted(len1Reg, TR::RealRegister::AssignAny);
+    dependencies->addPostConditionIfNotAlreadyInserted(len2Reg, TR::RealRegister::AssignAny);
+    dependencies->addPostConditionIfNotAlreadyInserted(limReg, TR::RealRegister::AssignAny);
+    dependencies->addPostConditionIfNotAlreadyInserted(resultReg, TR::RealRegister::AssignAny);
+    dependencies->addPostConditionIfNotAlreadyInserted(vLatin1Expanded, TR::RealRegister::AssignAny);
+    dependencies->addPostConditionIfNotAlreadyInserted(vUTF16, TR::RealRegister::AssignAny);
+    srm->addScratchRegistersToDependencyList(dependencies);
+
+    generateS390LabelInstruction(cg, TR::InstOpCode::label, node, cFlowRegionEnd, dependencies);
+
+    // Decrement reference counts for child nodes
+    cg->decReferenceCount(latin1ArrayNode);
+    cg->decReferenceCount(utf16ArrayNode);
+    cg->decReferenceCount(len1Node);
+    cg->decReferenceCount(len2Node);
+
+    // Stop using temporary registers
+    srm->stopUsingRegisters();
+    cg->stopUsingRegister(limReg);
+    cg->stopUsingRegister(vLatin1Expanded);
+    cg->stopUsingRegister(vUTF16);
+    node->setRegister(resultReg);
+
+    return resultReg;
+}
+
 TR::Register *J9::Z::TreeEvaluator::zdloadEvaluator(TR::Node *node, TR::CodeGenerator *cg)
 {
     return TR::TreeEvaluator::pdloadEvaluator(node, cg);
