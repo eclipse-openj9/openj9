@@ -137,3 +137,17 @@ TraceEvent=Trc_JITServerClearCaches    Overhead=1 Level=1 Test Template="JITServ
 
 TraceEvent=Trc_JIT_MethodUnloadInvalidated Group=perfmon Overhead=1 Level=1 Test Template="JIT: Compiled body _startPC=%p invalidated by unloading of inlined code"
 TraceEvent=Trc_JITServerHandleInstanceOfOrCastCheck     Overhead=1 Level=1 Test Template="JITClient: instanceOfOrCastCheck, instanceClass=%p castClass=%p"
+
+TraceEvent=Trc_JIT_onLoadInternal_Entry     Overhead=1 Level=3 Test Template="JIT: onLoadInternal entry"
+TraceEvent=Trc_JIT_onLoadInternal_Exit      Overhead=1 Level=3 Test Template="JIT: onLoadInternal exit"
+TraceEvent=Trc_JIT_aboutToBootstrap_Entry   Overhead=1 Level=3 Test Template="JIT: aboutToBootstrap entry"
+TraceEvent=Trc_JIT_aboutToBootstrap_Exit    Overhead=1 Level=3 Test Template="JIT: aboutToBootstrap exit"
+TraceEvent=Trc_JIT_onLoadInternal_BeforeParseOptions   Overhead=1 Level=3 Test Template="JIT: onLoadInternal before parsing options"
+TraceEvent=Trc_JIT_onLoadInternal_AfterParseOptions    Overhead=1 Level=3 Test Template="JIT: onLoadInternal after parsing options"
+TraceEvent=Trc_JIT_onLoadInternal_BeforeCodeCacheManagerInit Overhead=1 Level=3 Test Template="JIT: onLoadInternal before initializing codeCacheManager useConsolidatedCodeCache=%d numCodeCachesToCreateAtStartup=%d"
+TraceEvent=Trc_JIT_onLoadInternal_AfterCodeCacheManagerInit  Overhead=1 Level=3 Test Template="JIT: onLoadInternal after initializing codeCacheManager"
+TraceEvent=Trc_JIT_onLoadInternal_BeforeAllocCompThreads     Overhead=1 Level=3 Test Template="JIT: onLoadInternal before allocating compilation threads numThreads=%d"
+TraceEvent=Trc_JIT_onLoadInternal_AfterStartCompThreads      Overhead=1 Level=3 Test Template="JIT: onLoadInternal after starting compilation threads"
+TraceEvent=Trc_JIT_onLoadInternal_AfterAllocSegmentLists     Overhead=1 Level=3 Test Template="JIT: onLoadInternal after allocating memory segment lists for code/data cache"
+TraceEvent=Trc_JIT_onLoadInternal_AfterInitPersistentMemory  Overhead=1 Level=3 Test Template="JIT: onLoadInternal after initializing persistent memory"
+TraceEvent=Trc_JIT_onLoadInternal_AfterCreateCompilationInfo Overhead=1 Level=3 Test Template="JIT: onLoadInternal after creating compilationInfo"
