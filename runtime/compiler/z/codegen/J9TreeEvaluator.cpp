@@ -620,7 +620,6 @@ TR::Register *J9::Z::TreeEvaluator::inlineStringLatin1CompareToUTF16Values(TR::N
     TR::LabelSymbol *foundDifferenceBLabel = generateLabelSymbol(cg);
     TR::LabelSymbol *minDoneLabel = generateLabelSymbol(cg);
     TR::LabelSymbol *gprFastPathLabel = generateLabelSymbol(cg);
-    TR::LabelSymbol *gprDiffLabel = generateLabelSymbol(cg);
 
     cFlowRegionStart->setStartInternalControlFlow();
     cFlowRegionEnd->setEndInternalControlFlow();
@@ -747,39 +746,29 @@ TR::Register *J9::Z::TreeEvaluator::inlineStringLatin1CompareToUTF16Values(TR::N
     generateS390BranchInstruction(cg, TR::InstOpCode::BRC, TR::InstOpCode::COND_BE, node, returnLenDiffLabel);
 
     /*
-     * GPR fast path block (reached when lim in [1,7], or by falling through from above with the
-     * remaining character count in limReg).
-     * latin1ArrayReg / utf16ArrayReg point past the header; lim in [1,7].
-     * Each character is loaded with LLC (zero-extend byte) and LLH (zero-extend halfword).
-     * On mismatch charDiffReg holds c1-c2 already; fall through to gprDiffLabel.
-     * On equality after the last character jump to returnLenDiffLabel.
+     * GPR fast path: a scalar loop over the remaining limReg characters, reached when lim in [1,7]
+     * or by falling through from above with the remaining character count in limReg.
+     * latin1ArrayReg / utf16ArrayReg point past the header; limReg is the BRCT loop counter.
+     * Each character is loaded with LLGC (zero-extend byte) and LLGH (zero-extend halfword).
+     * SGR sets CC, so on a mismatch resultReg already holds c1-c2 and we branch straight to the end.
+     * When all characters are equal, BRCT falls through to returnLenDiffLabel.
      */
     generateS390LabelInstruction(cg, TR::InstOpCode::label, node, gprFastPathLabel);
 
-    TR::Register *charDiffReg = srm->findOrCreateScratchRegister();
+    TR::Register *c2Reg = srm->findOrCreateScratchRegister();
 
-    for (int i = 0; i <= 6; i++) {
-        generateRXInstruction(cg, TR::InstOpCode::LLGC, node, charDiffReg,
-            generateS390MemoryReference(latin1ArrayReg, i, cg));
-        generateRXInstruction(cg, TR::InstOpCode::LLGH, node, resultReg,
-            generateS390MemoryReference(utf16ArrayReg, i * 2, cg));
-        generateRRInstruction(cg, TR::InstOpCode::SGR, node, charDiffReg, resultReg);
-        generateRIEInstruction(cg, TR::InstOpCode::CGIJ, node, charDiffReg, static_cast<int8_t>(0), gprDiffLabel,
-            TR::InstOpCode::COND_BNE);
-        if (i != 6) {
-            generateRIEInstruction(cg, TR::InstOpCode::CGIJ, node, limReg, static_cast<int8_t>(i + 1),
-                returnLenDiffLabel, TR::InstOpCode::COND_BNH);
-        } else {
-            // lim must be 7 here (only value left); no CGIJ needed — fall through to returnLenDiffLabel
-            generateS390BranchInstruction(cg, TR::InstOpCode::BRC, TR::InstOpCode::COND_BRC, node, returnLenDiffLabel);
-        }
-    }
+    generateRXInstruction(cg, TR::InstOpCode::LLGC, node, resultReg,
+        generateS390MemoryReference(latin1ArrayReg, 0, cg));
+    generateRXInstruction(cg, TR::InstOpCode::LLGH, node, c2Reg, generateS390MemoryReference(utf16ArrayReg, 0, cg));
+    generateRRInstruction(cg, TR::InstOpCode::SGR, node, resultReg, c2Reg);
+    generateS390BranchInstruction(cg, TR::InstOpCode::BRC, TR::InstOpCode::COND_BNE, node, cFlowRegionEnd);
+    generateRXInstruction(cg, TR::InstOpCode::getLoadAddressOpCode(), node, latin1ArrayReg,
+        generateS390MemoryReference(latin1ArrayReg, 1, cg));
+    generateRXInstruction(cg, TR::InstOpCode::getLoadAddressOpCode(), node, utf16ArrayReg,
+        generateS390MemoryReference(utf16ArrayReg, 2, cg));
+    generateS390BranchInstruction(cg, TR::InstOpCode::BRCT, node, limReg, gprFastPathLabel);
 
-    // GPR difference found: charDiffReg already holds c1-c2
-    generateS390LabelInstruction(cg, TR::InstOpCode::label, node, gprDiffLabel);
-    generateRRInstruction(cg, TR::InstOpCode::LGR, node, resultReg, charDiffReg);
-    srm->reclaimScratchRegister(charDiffReg);
-    generateS390BranchInstruction(cg, TR::InstOpCode::BRC, TR::InstOpCode::COND_BRC, node, cFlowRegionEnd);
+    srm->reclaimScratchRegister(c2Reg);
 
     /*
      * All chars equal (or lim=0): return len1 - len2
