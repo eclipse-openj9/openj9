@@ -3897,7 +3897,7 @@ TR::Register *J9::X86::TreeEvaluator::integerHighestOneBit(TR::Node *node, TR::C
     TR_ASSERT(node->getNumChildren() == 1, "Node has a wrong number of children (i.e. !=1 )! ");
     TR::Node *child = node->getFirstChild();
     TR::Register *inputReg = cg->evaluate(child);
-    TR::Register *resultReg = highestOneBit(node, cg, inputReg, cg->comp()->target().is64Bit());
+    TR::Register *resultReg = highestOneBit(node, cg, inputReg, false);
     cg->decReferenceCount(child);
     node->setRegister(resultReg);
     return resultReg;
@@ -3951,7 +3951,7 @@ TR::Register *J9::X86::TreeEvaluator::integerLowestOneBit(TR::Node *node, TR::Co
     TR_ASSERT(node->getNumChildren() == 1, "Node has a wrong number of children (i.e. !=1 )! ");
     TR::Node *child = node->getFirstChild();
     TR::Register *inputReg = cg->evaluate(child);
-    TR::Register *reg = lowestOneBit(node, cg, inputReg, cg->comp()->target().is64Bit());
+    TR::Register *reg = lowestOneBit(node, cg, inputReg, false);
     node->setRegister(reg);
     cg->decReferenceCount(child);
     return reg;
@@ -4099,7 +4099,7 @@ TR::Register *J9::X86::TreeEvaluator::integerNumberOfTrailingZeros(TR::Node *nod
     TR_ASSERT(node->getNumChildren() == 1, "Node has a wrong number of children (i.e. !=1 )! ");
     TR::Node *child = node->getFirstChild();
     TR::Register *inputReg = cg->evaluate(child);
-    TR::Register *resultReg = numberOfTrailingZeros(node, cg, inputReg, cg->comp()->target().is64Bit(), false);
+    TR::Register *resultReg = numberOfTrailingZeros(node, cg, inputReg, false, false);
     node->setRegister(resultReg);
     cg->decReferenceCount(child);
     return resultReg;
