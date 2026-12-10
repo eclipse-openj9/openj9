@@ -978,8 +978,12 @@ setNativeMethodPrefixes(J9JVMTIEnv * j9env, jint prefix_count, char ** prefixes)
 		UDATA allocSize = 0;
 
 		for (i = 0; i < prefix_count; ++i) {
-			size_t prefixLength = strlen(prefixes[i]);
+			size_t prefixLength = 0;
+			if (NULL == prefixes[i]) {
+				return JVMTI_ERROR_NULL_POINTER;
+			}
 
+			prefixLength = strlen(prefixes[i]);
 			if (prefixLength != 0) {
 				allocSize += (prefixLength + 1);
 			}
