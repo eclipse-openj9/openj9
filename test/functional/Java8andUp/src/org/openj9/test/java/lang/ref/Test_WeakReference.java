@@ -29,10 +29,17 @@ import java.lang.ref.WeakReference;
 
 @Test(groups = { "level.sanity" })
 public class Test_WeakReference {
-	static Boolean bool;
+	/* A class with identity is used as the referent.. */
+	private static class LocalRefClass {
+		LocalRefClass() {
+			super();
+		}
+	}
+
+	static LocalRefClass obj;
 
 	protected void doneSuite() {
-		bool = null;
+		obj = null;
 	}
 
 	/**
@@ -43,21 +50,21 @@ public class Test_WeakReference {
 	public void test_Constructor() {
 		// SM.
 		ReferenceQueue rq = new ReferenceQueue();
-		bool = Boolean.valueOf(true);
+		obj = new LocalRefClass();
 		try {
 			// Allow the finalizer to run to potentially enqueue
-			WeakReference wr = new WeakReference(bool, rq);
-			AssertJUnit.assertTrue("Initialization failed.", ((Boolean)wr.get()).booleanValue());
+			WeakReference wr = new WeakReference(obj, rq);
+			AssertJUnit.assertTrue("Initialization failed.", wr.get() == obj);
 		} catch (Exception e) {
 			AssertJUnit.assertTrue("Exception during test.", false);
 		}
-		// need a reference to bool so the jit does not optimize it away
-		AssertJUnit.assertTrue("should always pass", bool.booleanValue());
+		// need a reference to obj so the jit does not optimize it away
+		AssertJUnit.assertTrue("should always pass", obj != null);
 
 		/* [PR 101461] CMVC 76730 Reference should allow null queues */
 		boolean exception = false;
 		try {
-			new WeakReference(bool, null);
+			new WeakReference(obj, null);
 		} catch (NullPointerException e) {
 			exception = true;
 		}
@@ -70,16 +77,16 @@ public class Test_WeakReference {
 	@Test
 	public void test_Constructor2() {
 		// SM.
-		bool = Boolean.valueOf(true);
+		obj = new LocalRefClass();
 		try {
-			WeakReference wr = new WeakReference(bool);
+			WeakReference wr = new WeakReference(obj);
 			// Allow the finalizer to run to potentially enqueue
 			Thread.sleep(1000);
-			AssertJUnit.assertTrue("Initialization failed.", ((Boolean)wr.get()).booleanValue());
+			AssertJUnit.assertTrue("Initialization failed.", wr.get() == obj);
 		} catch (Exception e) {
 			AssertJUnit.assertTrue("Exception during test.", false);
 		}
-		// need a reference to bool so the jit does not optimize it away
-		AssertJUnit.assertTrue("should always pass", bool.booleanValue());
+		// need a reference to obj so the jit does not optimize it away
+		AssertJUnit.assertTrue("should always pass", obj != null);
 	}
 }
