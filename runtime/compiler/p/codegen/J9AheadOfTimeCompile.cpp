@@ -281,6 +281,18 @@ bool J9::Power::AheadOfTimeCompile::initializePlatformSpecificAOTRelocationHeade
             hcrRecord->setOffset(reloTarget, gv);
         } break;
 
+        case TR_ConstantPoolAddress: {
+            TR_RelocationRecordDataAddress *cpaRecord = reinterpret_cast<TR_RelocationRecordDataAddress *>(reloRecord);
+            TR_RelocationRecordInformation *recordInfo
+                = (TR_RelocationRecordInformation *)relocation->getTargetAddress();
+
+            uintptr_t inlinedSiteIndex = recordInfo->data1;
+            uint8_t flags = (uint8_t)recordInfo->data2;
+
+            cpaRecord->setReloFlags(reloTarget, flags);
+            cpaRecord->setInlinedSiteIndex(reloTarget, inlinedSiteIndex);
+        } break;
+
         default:
             platformSpecificReloInitialized = false;
     }
