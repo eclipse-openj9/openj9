@@ -73,6 +73,7 @@ private:
 	bool _isProcessingOverflow; /**< Set when the queue is currently processing the overflow */
 	bool _isTerminating; /**< Set when no more callbacks should be queued */
 	bool _shouldPreindexInterfaceFields; /**< if true, indexes interface fields of the class being visited before class and superclass fields, otherwise, returns them in the order they appear in an object instance (CMVC 142897) */
+	bool _includeClassLoaderClasses; /**< Include references from class loaders to their defined classes */
 #if JAVA_SPEC_VERSION >= 19
 	bool _includeVThreadObject; /**< Set when VirtualThread object is needed by callback function */
 	J9Object *_vThreadObject; /**< Cached object ref of VirtualThread object */
@@ -88,7 +89,8 @@ private:
 	J9Object *popObject();
 
 	void findOverflowObjects();
-	
+	void scanClassLoaderClasses(J9Object *loaderObject);
+
 	virtual void scanClass(J9Class *clazz);
 	virtual void scanObject(J9Object *objectPtr);
 	virtual void scanMixedObject(J9Object *objectPtr);
@@ -241,6 +243,7 @@ public:
 		_isProcessingOverflow(false),
 		_isTerminating(false),
 		_shouldPreindexInterfaceFields(true),	/* default to behaviour required for Java6/heap11 */
+		_includeClassLoaderClasses(false),
 #if JAVA_SPEC_VERSION >= 19
 		_includeVThreadObject(false),
 		_vThreadObject(NULL),
@@ -278,6 +281,8 @@ public:
 	 * Detail:  heap10 requires no pre-indexing in order to preserve Java5 behaviour but heap11 requires pre-indexing to pass a Java6 JCK
 	 */
 	void setPreindexInterfaceFields(bool shouldPreindexInterfaceFields) { _shouldPreindexInterfaceFields =  shouldPreindexInterfaceFields; }
+
+	void setIncludeClassLoaderClasses(bool includeClassLoaderClasses) { _includeClassLoaderClasses = includeClassLoaderClasses; }
 };
 
 #endif /* REFERENCECHAINWALKER_HPP_ */
