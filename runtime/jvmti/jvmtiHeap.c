@@ -489,6 +489,10 @@ jvmtiFollowReferences(jvmtiEnv* env, jint heap_filter, jclass klass, jobject ini
 	if (rc == JVMTI_ERROR_NONE) {
 
 		J9JVMTIHeapData iteratorData;
+		UDATA walkFlags = J9_MU_WALK_PREINDEX_INTERFACE_FIELDS;
+#if JAVA_SPEC_VERSION >= 28
+		walkFlags |= J9_MU_WALK_CLASSLOADER_CLASSES;
+#endif /* JAVA_SPEC_VERSION >= 28 */
 
 		memset(&iteratorData, 0x00, sizeof(J9JVMTIHeapData));
 
@@ -532,12 +536,12 @@ jvmtiFollowReferences(jvmtiEnv* env, jint heap_filter, jclass klass, jobject ini
 			followReferencesCallback(&object, NULL, &iteratorData, J9GC_REFERENCE_TYPE_FIELD , 0, 0);
 
 			vm->memoryManagerFunctions->j9gc_ext_reachable_from_object_do(
-				currentThread, object, followReferencesCallback, &iteratorData, J9_MU_WALK_PREINDEX_INTERFACE_FIELDS);
+				currentThread, object, followReferencesCallback, &iteratorData, walkFlags);
 
 		} else {
 			vm->memoryManagerFunctions->j9gc_ext_reachable_objects_do(
-				currentThread, followReferencesCallback, &iteratorData, J9_MU_WALK_OBJECT_BASE | 
-				J9_MU_WALK_SKIP_JVMTI_TAG_TABLES | J9_MU_WALK_PREINDEX_INTERFACE_FIELDS);
+				currentThread, followReferencesCallback, &iteratorData,
+				walkFlags | J9_MU_WALK_OBJECT_BASE | J9_MU_WALK_SKIP_JVMTI_TAG_TABLES);
 		}
 
 
@@ -1248,6 +1252,7 @@ mapEventType(J9JVMTIHeapData * data, IDATA type, jint index, j9object_t referrer
 			event->hasRefInfo = TRUE;
 			break;
 
+		case J9GC_REFERENCE_TYPE_CLASSLOADER_CLASS:
 		case J9GC_REFERENCE_TYPE_CLASS_NAME_STRING:
 			event->type = J9JVMTI_HEAP_EVENT_OBJECT;
 			event->refKind = JVMTI_HEAP_REFERENCE_OTHER;
