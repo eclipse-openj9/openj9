@@ -167,8 +167,7 @@ bool isSupportedInvariantArg(TR::Node *node, TR_RegionStructure *loop)
     if (!node || !loop->isExprInvariant(node))
         return false;
 
-    if (node->getOpCode().isLoadVarDirect()
-        || node->getOpCode().isLoadConst()
+    if (node->getOpCode().isLoadVarDirect() || node->getOpCode().isLoadConst()
         || node->getOpCodeValue() == TR::loadaddr)
         return true;
 
@@ -187,7 +186,8 @@ bool isSupportedInvariantArg(TR::Node *node, TR_RegionStructure *loop)
  *    store inside \p loop whose RHS is a supported loop-invariant tree.
  * Returns a duplicate of the resolved invariant tree, or NULL otherwise.
  */
-TR::Node *resolveInvariantArgument(TR_RegionStructure *loop, TR::Node *node, TR_BitVector &inLoop, TR::Compilation *comp)
+TR::Node *resolveInvariantArgument(TR_RegionStructure *loop, TR::Node *node, TR_BitVector &inLoop,
+    TR::Compilation *comp)
 {
     if (!node)
         return NULL;
@@ -208,8 +208,8 @@ TR::Node *resolveInvariantArgument(TR_RegionStructure *loop, TR::Node *node, TR_
                     if (defIndex >= useDefInfo->getFirstRealDefIndex()) {
                         TR::Node *defNode = useDefInfo->getNode(defIndex);
                         TR::TreeTop *defTree = useDefInfo->getTreeTop(defIndex);
-                        if (defNode && defNode->getOpCode().isStoreDirect() && defNode->getNumChildren() > 0
-                            && defTree && inLoop.get(defTree->getEnclosingBlock()->getNumber())) {
+                        if (defNode && defNode->getOpCode().isStoreDirect() && defNode->getNumChildren() > 0 && defTree
+                            && inLoop.get(defTree->getEnclosingBlock()->getNumber())) {
                             TR::Node *rhs = defNode->getFirstChild();
                             if (isSupportedInvariantArg(rhs, loop))
                                 return rhs->duplicateTree();
@@ -450,9 +450,10 @@ bool TR::ReachabilityFenceSinking::sinkFencesOutOfLoop(TR_RegionStructure *loop)
                 catchBlock->setHandlerInfo(0, comp()->getInlineDepth(), 0, comp()->getCurrentMethod(), comp());
 
                 TR::SymbolReference *tempSymRef = symRefTab->createTemporary(comp()->getMethodSymbol(), TR::Address);
-                TR::Node *excpNode = TR::Node::createWithSymRef(exitNode, TR::aload, 0, symRefTab->findOrCreateExcpSymbolRef());
-                TR::TreeTop *storeTree = TR::TreeTop::create(comp(),
-                    TR::Node::createWithSymRef(TR::astore, 1, 1, excpNode, tempSymRef));
+                TR::Node *excpNode
+                    = TR::Node::createWithSymRef(exitNode, TR::aload, 0, symRefTab->findOrCreateExcpSymbolRef());
+                TR::TreeTop *storeTree
+                    = TR::TreeTop::create(comp(), TR::Node::createWithSymRef(TR::astore, 1, 1, excpNode, tempSymRef));
                 catchBlock->append(storeTree);
 
                 TR::Node *tempLoad = TR::Node::createWithSymRef(exitNode, TR::aload, 0, tempSymRef);
