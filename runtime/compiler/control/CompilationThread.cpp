@@ -11177,21 +11177,23 @@ uint64_t TR::CompilationInfo::computeAndCacheFreePhysicalMemory(bool &incomplete
 {
     if (updatePeriodMs < 0)
         updatePeriodMs = (int64_t)TR::Options::getUpdateFreeMemoryMinPeriod();
-    // If the OS ever gave us bad information, avoid future calls
+    // If the OS ever gave us bad information, avoid future calls.
     if (_cachedFreePhysicalMemoryB != OMRPORT_MEMINFO_NOT_AVAILABLE) {
         static int64_t lastUpdateTime = 0;
+        static bool firstTime = true;
         int64_t crtElapsedTime = getPersistentInfo()->getElapsedTime();
 
-        if (lastUpdateTime == 0 || (crtElapsedTime - lastUpdateTime) >= updatePeriodMs) {
-            // time to recompute freePhysicalMemory
+        if (firstTime || (crtElapsedTime - lastUpdateTime) >= updatePeriodMs) {
+            // Time to recompute freePhysicalMemory.
             bool incomplete;
             uint64_t freeMem = computeFreePhysicalMemory(incomplete);
 
-            // Cache the computed value for future reference
-            // Synchronization issues can be ignored here
+            // Cache the computed value for future reference.
+            // Synchronization issues can be ignored here.
             _cachedIncompleteFreePhysicalMemory = incomplete;
             _cachedFreePhysicalMemoryB = freeMem;
             lastUpdateTime = crtElapsedTime;
+            firstTime = false;
         }
     }
     incompleteInfo = _cachedIncompleteFreePhysicalMemory;
