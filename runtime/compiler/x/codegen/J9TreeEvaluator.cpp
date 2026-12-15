@@ -13373,10 +13373,8 @@ TR::Register *J9::X86::TreeEvaluator::inlineStringUTF16Compress(TR::Node *node, 
     TR::LabelSymbol *load1ElementLabel = generateLabelSymbol(cg);
     TR::LabelSymbol *resultLabel = generateLabelSymbol(cg);
     TR::LabelSymbol *doneLabel = generateLabelSymbol(cg);
-#if JAVA_SPEC_VERSION >= 21
     TR::LabelSymbol *diffLabel = generateLabelSymbol(cg);
     TR::LabelSymbol *diffSkip8Label = generateLabelSymbol(cg);
-#endif
 
     int maxDepCount = 10;
     TR::RegisterDependencyConditions *deps = RegDeps(0, maxDepCount, cg);
@@ -13455,34 +13453,24 @@ TR::Register *J9::X86::TreeEvaluator::inlineStringUTF16Compress(TR::Node *node, 
      * The loaded chars are compared against maskXmmReg to see if any bits in the upper half of a char are set.
      * An upper byte bit being set means the char is non-Latin1.
      * If no bits are set, fallthrough to the next step.
-     * If a bit is set, a branch is taken.
-     * For JDK21+, the branch goes to diffLabel to determine the exact index of the non-Latin1 char.
-     * Otherwise, jump to resultLabel. The exact location does not need to be known since 0 will be returned.
+     * If a bit is set, a branch is taken to diffLabel to determine the exact index of the non-Latin1 char.
      */
     Inst_Label(OP::label, node, load16ElementLoopLabel, cg);
     Inst_RegMem(OP::MOVDQURegMem, node, temp1XmmReg,
         MRef_BISdisp32(inputAddressReg, outputOffsetReg, 1, headerOffsetConst, cg), cg);
     Inst_RegReg(OP::PTESTRegReg, node, temp1XmmReg, maskXmmReg, cg);
-#if JAVA_SPEC_VERSION >= 21
     Inst_Label(OP::JNE4, node, diffLabel, cg);
-#else
-    Inst_Label(OP::JNE4, node, resultLabel, cg);
-#endif
 
     /*
      * The next 8 chars from the input array are loaded and the process repeats.
-     * If a non-Latin1 character is found under JDK21+, instead jump to diffSkip8Label.
+     * If a non-Latin1 character is found, jump to diffSkip8Label.
      * This label skips checking the first 8 chars for being non-Latin1 (the ones loaded in the previous step).
      * This works since the previous check already guaranteed that they are Latin1.
      */
     Inst_RegMem(OP::MOVDQURegMem, node, temp2XmmReg,
         MRef_BISdisp32(inputAddressReg, outputOffsetReg, 1, headerOffsetConst + 16, cg), cg);
     Inst_RegReg(OP::PTESTRegReg, node, temp2XmmReg, maskXmmReg, cg);
-#if JAVA_SPEC_VERSION >= 21
     Inst_Label(OP::JNE4, node, diffSkip8Label, cg);
-#else
-    Inst_Label(OP::JNE4, node, resultLabel, cg);
-#endif
 
     /*
      * All 16 loaded chars are guaranteed to be Latin1 at this point.
@@ -13513,12 +13501,6 @@ TR::Register *J9::X86::TreeEvaluator::inlineStringUTF16Compress(TR::Node *node, 
     Inst_RegImm(OP::CMP4RegImms, node, remainingReg, 8, cg);
     Inst_Label(OP::JL4, node, load4ElementLabel, cg);
 
-    /*
-     * For JDK21+ there are instructions to locate the index of a char with a non-zero high byte.
-     * As a result, it needs to be branched over here to get to the code that handles loading 8 elements.
-     * This isn't needed before JDK21 so a fallthrough happens instead.
-     */
-#if JAVA_SPEC_VERSION >= 21
     Inst_Label(OP::JMP4, node, load8ElementLabel, cg);
 
     /*
@@ -13526,43 +13508,43 @@ TR::Register *J9::X86::TreeEvaluator::inlineStringUTF16Compress(TR::Node *node, 
      * At this point the first 8 chars loaded were Latin1 but one of the next 8 chars was non-Latin1.
      * remainingReg and outputOffsetReg were not yet updated to account for this so they are updated here.
      * This avoids rechecking the first 8 chars since they are known to be Latin1.
+     * Bytes for the compressed Latin1 characters are also written to output here.
      */
     Inst_Label(OP::label, node, diffSkip8Label, cg);
+    Inst_RegReg(OP::PACKUSWBRegReg, node, temp1XmmReg, maskXmmReg, cg); // Only the lower 8 bytes hold meaningful data
+    Inst_MemReg(OP::MOVQMemReg, node, MRef_BISdisp32(outputAddressReg, outputOffsetReg, 0, headerOffsetConst, cg),
+        temp1XmmReg, cg);
     Inst_RegImm(OP::ADD4RegImms, node, remainingReg, -8, cg);
     Inst_RegImm(OP::ADD4RegImms, node, outputOffsetReg, 8, cg);
 
     /*
-     * Under JDK21+, the index of the non-Latin1 character needs to be calculated and returned.
+     * The index of the non-Latin1 character needs to be calculated and returned.
      * This loop checks char by char and jumps to resultLabel to return the result when the non-Latin1 char is found.
+     * It also writes bytes to output for the Latin1 chars that could be compressed.
      */
     Inst_Label(OP::label, node, diffLabel, cg);
     Inst_RegMem(OP::L2RegMem, node, tempReg, MRef_BISdisp32(inputAddressReg, outputOffsetReg, 1, headerOffsetConst, cg),
         cg);
     Inst_RegImm(OP::TEST2RegImm2, node, tempReg, 0xFF00, cg);
     Inst_Label(OP::JNE4, node, resultLabel, cg);
+    Inst_MemReg(OP::S1MemReg, node, MRef_BISdisp32(outputAddressReg, outputOffsetReg, 0, headerOffsetConst, cg),
+        tempReg, cg);
     Inst_Reg(OP::DEC4Reg, node, remainingReg, cg);
     Inst_Reg(OP::INC4Reg, node, outputOffsetReg, cg);
     Inst_Label(OP::JMP4, node, diffLabel, cg);
-#endif
 
     /*
      * The following instructions loads 8 chars from the input array.
      * The loaded chars are compared against maskXmmReg to see if any bits in the upper half of a char are set.
      * An upper byte bit being set means the char is non-Latin1.
      * If no bits are set, fallthrough to the next step.
-     * If a bit is set, a branch is taken.
-     * For JDK21+, the branch goes to diffLabel to determine the exact index of the non-Latin1 char.
-     * Otherwise, jump to resultLabel. The exact location does not need to be known since 0 will be returned.
+     * If a bit is set, a branch is taken to diffLabel to determine the exact index of the non-Latin1 char.
      */
     Inst_Label(OP::label, node, load8ElementLabel, cg);
     Inst_RegMem(OP::MOVDQURegMem, node, temp1XmmReg,
         MRef_BISdisp32(inputAddressReg, outputOffsetReg, 1, headerOffsetConst, cg), cg);
     Inst_RegReg(OP::PTESTRegReg, node, temp1XmmReg, maskXmmReg, cg);
-#if JAVA_SPEC_VERSION >= 21
     Inst_Label(OP::JNE4, node, diffLabel, cg);
-#else
-    Inst_Label(OP::JNE4, node, resultLabel, cg);
-#endif
 
     /*
      * All 8 loaded chars are guaranteed to be Latin1 at this point.
@@ -13592,19 +13574,13 @@ TR::Register *J9::X86::TreeEvaluator::inlineStringUTF16Compress(TR::Node *node, 
      * The loaded chars are compared against maskXmmReg to see if any bits in the upper half of a char are set.
      * An upper byte bit being set means the char is non-Latin1.
      * If no bits are set, fallthrough to the next step.
-     * If a bit is set, a branch is taken.
-     * For JDK21+, the branch goes to diffLabel to determine the exact index of the non-Latin1 char.
-     * Otherwise, jump to resultLabel. The exact location does not need to be known since 0 will be returned.
+     * If a bit is set, a branch is taken to diffLabel to determine the exact index of the non-Latin1 char.
      */
     Inst_Label(OP::label, node, load4ElementLabel, cg);
     Inst_RegMem(OP::MOVQRegMem, node, temp1XmmReg,
         MRef_BISdisp32(inputAddressReg, outputOffsetReg, 1, headerOffsetConst, cg), cg);
     Inst_RegReg(OP::PTESTRegReg, node, temp1XmmReg, maskXmmReg, cg);
-#if JAVA_SPEC_VERSION >= 21
     Inst_Label(OP::JNE4, node, diffLabel, cg);
-#else
-    Inst_Label(OP::JNE4, node, resultLabel, cg);
-#endif
 
     /*
      * All 4 loaded chars are guaranteed to be Latin1 at this point.
@@ -13626,7 +13602,7 @@ TR::Register *J9::X86::TreeEvaluator::inlineStringUTF16Compress(TR::Node *node, 
     Inst_RegImm(OP::ADD4RegImms, node, outputOffsetReg, 4, cg);
 
     /*
-     * Unrolled byte by byte section.
+     * Unrolled element by element section.
      * 1-3 chars left to be processed at this point.
      * They are individually loaded, then stored back as a byte.
      * If the high byte of the loaded char is non-zero, jump to resultLabel to calculcate the return value.
