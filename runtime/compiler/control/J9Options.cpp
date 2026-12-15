@@ -3040,8 +3040,9 @@ bool J9::Options::disableMemoryDisclaimIfNeeded(J9JITConfig *jitConfig)
     if (!shouldDisableMemoryDisclaim) {
         // If the default page size if larger than 4K, the disclaim may not be effective
         // because touching a page will make a large amount of memory to become resident.
+        // However, we will allow 64 KB pages on Power.
         UDATA *pageSizes = j9vmem_supported_page_sizes(); // Default page size is always the first element of this array
-        if (pageSizes[0] > 4096) {
+        if (pageSizes[0] > (TR::Compiler->target.cpu.isPower() ? 64 * 1024 : 4096)) {
             shouldDisableMemoryDisclaim = true;
             if (TR::Options::getVerboseOption(TR_VerbosePerformance)) {
                 TR_VerboseLog::writeLineLocked(TR_Vlog_PERF,
