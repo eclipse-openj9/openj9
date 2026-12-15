@@ -1248,6 +1248,14 @@ readFields(J9CfrClassFile* classfile, U_8* data, U_8* dataEnd, U_8* segment, U_8
 
 		CHECK_EOF(8);
 		field->accessFlags = NEXT_U16(field->accessFlags, index) & CFR_FIELD_ACCESS_MASK;
+#if defined(J9VM_OPT_VALHALLA_STRICT_FIELDS)
+		/* 0x0800 is ACC_STRICT_INIT only in class files that support strict fields.
+		 * In older class files the bit must be ignored.
+		 */
+		if (!J9_CLASSFILE_OR_ROMCLASS_SUPPORTS_STRICT_FIELDS(classfile)) {
+			field->accessFlags &= ~CFR_ACC_STRICT;
+		}
+#endif /* defined(J9VM_OPT_VALHALLA_STRICT_FIELDS) */
 		NEXT_U16(field->nameIndex, index);
 		NEXT_U16(field->descriptorIndex, index);
 		NEXT_U16(field->attributesCount, index);
