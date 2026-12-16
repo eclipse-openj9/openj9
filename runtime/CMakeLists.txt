@@ -18,6 +18,7 @@
 # [2] https://openjdk.org/legal/assembly-exception.html
 #
 # SPDX-License-Identifier: EPL-2.0 OR Apache-2.0 OR GPL-2.0-only WITH Classpath-exception-2.0 OR GPL-2.0-only WITH OpenJDK-assembly-exception-1.0
+# Assisted-by: IBM Bob
 ################################################################################
 
 ###
@@ -82,6 +83,11 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
 if(OMR_OS_OSX)
 	set(CMAKE_INSTALL_RPATH "@loader_path")
+elseif(OMR_OS_AIX)
+	# The AIX loader does not support $ORIGIN. CMake would turn it into a literal
+	# "-blibpath:$ORIGIN:/usr/lib:/lib". Leave the rpath empty so CMake uses
+	# the default "-blibpath:/usr/lib:/lib".
+	set(CMAKE_INSTALL_RPATH "")
 else()
 	set(CMAKE_INSTALL_RPATH "\$ORIGIN")
 endif()
