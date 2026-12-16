@@ -4133,6 +4133,9 @@ TR::Node *TR_J9ByteCodeIlGenerator::genInvokeInner(TR::SymbolReference *symRef, 
             // TODO: It's gross that ilgen knows what a dememoization opportunity is.  This should be refactored.
             _methodSymbol->setHasDememoizationOpportunities(true);
             break;
+        case TR::java_lang_ref_Reference_reachabilityFence:
+            _methodSymbol->setHasReachabilityFence(true);
+            break;
         default:
             break;
     }
