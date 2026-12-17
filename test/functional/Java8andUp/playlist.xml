@@ -1049,7 +1049,15 @@ SPDX-License-Identifier: EPL-2.0 OR Apache-2.0 OR GPL-2.0-only WITH Classpath-ex
 			<variation>-XX:RecreateClassfileOnload</variation>
 			<variation>-XX:+CompactStrings</variation>
 			<variation>-XX:+GuardPageOnJavaStack</variation>
+			<variation>--enable-preview</variation>
 		</variations>
+		<disables>
+			<disable>
+				<comment>JEP 401 is a preview feature in JDK 28. It declares value-based classes value classes and sets the IDENTITY bit on identity classes, so this variation is disabled before JDK 28.</comment>
+				<variation>--enable-preview</variation>
+				<version>[11,27]</version>
+			</disable>
+		</disables>
 		<command>$(ADD_JVM_LIB_DIR_TO_LIBPATH) \
 	$(JAVA_COMMAND) $(JAVA_SECURITY_MANAGER) $(JVM_OPTIONS) -verbose:stacktrace -Djava.security.policy=$(Q)$(TEST_RESROOT)$(D)java.policy$(Q) \
 	-Drowset.provider.classname=org.openj9.resources.classloader.CustomSyncProvider \

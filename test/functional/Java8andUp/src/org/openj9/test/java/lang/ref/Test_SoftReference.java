@@ -29,10 +29,17 @@ import java.lang.ref.SoftReference;
 
 @Test(groups = { "level.sanity" })
 public class Test_SoftReference {
-	static Boolean bool;
+	/* A class with identity is used as the referent. */
+	private static class LocalRefClass {
+		LocalRefClass() {
+			super();
+		}
+	}
+
+	static LocalRefClass obj;
 
 	protected void doneSuite() {
-		bool = null;
+		obj = null;
 	}
 
 	/**
@@ -42,17 +49,17 @@ public class Test_SoftReference {
 	public void test_Constructor() {
 		//SM.
 		ReferenceQueue rq = new ReferenceQueue();
-		bool = Boolean.valueOf(true);
+		obj = new LocalRefClass();
 		try {
-			SoftReference sr = new SoftReference(bool, rq);
-			AssertJUnit.assertTrue("Initialization failed.", ((Boolean)sr.get()).booleanValue());
+			SoftReference sr = new SoftReference(obj, rq);
+			AssertJUnit.assertTrue("Initialization failed.", sr.get() == obj);
 		} catch (Exception e) {
 			AssertJUnit.assertTrue("Exception during test.", false);
 		}
 
 		boolean exception = false;
 		try {
-			new SoftReference(bool, null);
+			new SoftReference(obj, null);
 		} catch (NullPointerException e) {
 			exception = true;
 		}
@@ -65,10 +72,10 @@ public class Test_SoftReference {
 	@Test
 	public void test_Constructor2() {
 		//SM.
-		bool = Boolean.valueOf(true);
+		obj = new LocalRefClass();
 		try {
-			SoftReference sr = new SoftReference(bool);
-			AssertJUnit.assertTrue("Initialization failed.", ((Boolean)sr.get()).booleanValue());
+			SoftReference sr = new SoftReference(obj);
+			AssertJUnit.assertTrue("Initialization failed.", sr.get() == obj);
 		} catch (Exception e) {
 			AssertJUnit.assertTrue("Exception during test.", false);
 		}
@@ -80,9 +87,9 @@ public class Test_SoftReference {
 	@Test
 	public void test_get() {
 		//SM.
-		bool = Boolean.valueOf(false);
-		SoftReference sr = new SoftReference(bool);
-		AssertJUnit.assertTrue("Same object not returned.", bool == sr.get());
+		obj = new LocalRefClass();
+		SoftReference sr = new SoftReference(obj);
+		AssertJUnit.assertTrue("Same object not returned.", obj == sr.get());
 	}
 
 	/**
