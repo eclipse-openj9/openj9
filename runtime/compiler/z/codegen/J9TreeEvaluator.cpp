@@ -686,14 +686,14 @@ TR::Register *J9::Z::TreeEvaluator::inlineStringLatin1CompareToUTF16Values(TR::N
 
     // Expand and compare chunk A
     generateVRRaInstruction(cg, TR::InstOpCode::VUPLH, node, vLatin1Expanded, vLatin1Chunk, 0, 0, 0, 0);
-    // vLatin1Chunk is not read after VUPLH; reuse as VCEQ destination (value discarded)
+    // VCEQ result is only needed for the CC; it is written to vCompareResult and discarded
     generateVRRbInstruction(cg, TR::InstOpCode::VCEQ, node, vCompareResult, vLatin1Expanded, vUTF16, 1, 1);
     generateS390BranchInstruction(cg, TR::InstOpCode::BRC, TR::InstOpCode::COND_MASK5, node, foundDifferenceLabel);
 
     // Expand and compare chunk B using VUPLL on vLatin1Chunk
     generateVRXInstruction(cg, TR::InstOpCode::VL, node, vUTF16, generateS390MemoryReference(utf16ArrayReg, 16, cg));
     generateVRRaInstruction(cg, TR::InstOpCode::VUPLL, node, vLatin1Expanded, vLatin1Chunk, 0, 0, 0, 0);
-    // vLatin1Chunk is not read after VUPLH; reuse as VCEQ destination (value discarded).
+    // VCEQ result is only needed for the CC; it is written to vCompareResult and discarded
     generateVRRbInstruction(cg, TR::InstOpCode::VCEQ, node, vCompareResult, vLatin1Expanded, vUTF16, 1, 1);
     generateS390BranchInstruction(cg, TR::InstOpCode::BRC, TR::InstOpCode::COND_MASK5, node, foundDifferenceBLabel);
 
@@ -722,10 +722,14 @@ TR::Register *J9::Z::TreeEvaluator::inlineStringLatin1CompareToUTF16Values(TR::N
     generateRIEInstruction(cg, TR::InstOpCode::CGIJ, node, limReg, static_cast<int8_t>(8), smallResidualLabel,
         TR::InstOpCode::COND_BL);
 
-    // First residual stage: process the first 8 of 8–15 remaining characters with a full VL.
+    /*
+     * First residual stage: process the first 8 of 8–15 remaining characters.
+     * Only 8 Latin1 bytes are guaranteed to be in bounds, so use VLLEZ (element size 3 = doubleword)
+     * to load exactly 8 bytes and zero the rest, rather than a full 16-byte VL.
+     */
     TR::Register *vResidualLatin1 = srm->findOrCreateScratchRegister(TR_VRF);
-    generateVRXInstruction(cg, TR::InstOpCode::VL, node, vResidualLatin1,
-        generateS390MemoryReference(latin1ArrayReg, 0, cg));
+    generateVRXInstruction(cg, TR::InstOpCode::VLLEZ, node, vResidualLatin1,
+        generateS390MemoryReference(latin1ArrayReg, 0, cg), 3);
     generateVRRaInstruction(cg, TR::InstOpCode::VUPLH, node, vLatin1Expanded, vResidualLatin1, 0, 0, 0, 0);
     generateVRXInstruction(cg, TR::InstOpCode::VL, node, vUTF16, generateS390MemoryReference(utf16ArrayReg, 0, cg));
     generateVRRbInstruction(cg, TR::InstOpCode::VCEQ, node, vResidualLatin1, vLatin1Expanded, vUTF16, 1, 1);
@@ -750,7 +754,7 @@ TR::Register *J9::Z::TreeEvaluator::inlineStringLatin1CompareToUTF16Values(TR::N
      * GPR fast path block (reached when lim in [1,7], or by falling through from above with the
      * remaining character count in limReg).
      * latin1ArrayReg / utf16ArrayReg point past the header; lim in [1,7].
-     * Each character is loaded with LLC (zero-extend byte) and LLH (zero-extend halfword).
+     * Each character is loaded with LLGC (zero-extend byte) and LLGH (zero-extend halfword).
      * On mismatch charDiffReg holds c1-c2 already; fall through to gprDiffLabel.
      * On equality after the last character jump to returnLenDiffLabel.
      */
