@@ -494,14 +494,50 @@ public:
     virtual TR_ResolvedMethod *getResolvedVirtualMethod(TR::Compilation *, TR_OpaqueClassBlock *classObject,
         int32_t virtualCallOffset, bool ignoreRtResolve = true);
 
-    bool isDAAWrapperMethod();
-    bool isDAAMarshallingWrapperMethod();
-    bool isDAAPackedDecimalWrapperMethod();
-    bool isDAAExternalDecimalWrapperMethod();
-    bool isDAAIntrinsicMethod();
-    bool isDAAMarshallingIntrinsicMethod();
-    bool isDAAPackedDecimalIntrinsicMethod();
-    bool isDAAExternalDecimalIntrinsicMethod();
+    static bool isDAAWrapperMethod(TR::RecognizedMethod rm);
+    static bool isDAAMarshallingWrapperMethod(TR::RecognizedMethod rm);
+    static bool isDAAPackedDecimalWrapperMethod(TR::RecognizedMethod rm);
+    static bool isDAAExternalDecimalWrapperMethod(TR::RecognizedMethod rm);
+    static bool isDAAIntrinsicMethod(TR::RecognizedMethod rm);
+    static bool isDAAMarshallingIntrinsicMethod(TR::RecognizedMethod rm);
+    static bool isDAAPackedDecimalIntrinsicMethod(TR::RecognizedMethod rm);
+    static bool isDAAExternalDecimalIntrinsicMethod(TR::RecognizedMethod rm);
+
+    // Thin wrappers: same RecognizedMethod source as before
+    // (TR_ResolvedMethod::getRecognizedMethod(), not getMandatoryRecognizedMethod()).
+    bool isDAAWrapperMethod() { return isDAAWrapperMethod(this->TR_ResolvedMethod::getRecognizedMethod()); }
+
+    bool isDAAMarshallingWrapperMethod()
+    {
+        return isDAAMarshallingWrapperMethod(this->TR_ResolvedMethod::getRecognizedMethod());
+    }
+
+    bool isDAAPackedDecimalWrapperMethod()
+    {
+        return isDAAPackedDecimalWrapperMethod(this->TR_ResolvedMethod::getRecognizedMethod());
+    }
+
+    bool isDAAExternalDecimalWrapperMethod()
+    {
+        return isDAAExternalDecimalWrapperMethod(this->TR_ResolvedMethod::getRecognizedMethod());
+    }
+
+    bool isDAAIntrinsicMethod() { return isDAAIntrinsicMethod(this->TR_ResolvedMethod::getRecognizedMethod()); }
+
+    bool isDAAMarshallingIntrinsicMethod()
+    {
+        return isDAAMarshallingIntrinsicMethod(this->TR_ResolvedMethod::getRecognizedMethod());
+    }
+
+    bool isDAAPackedDecimalIntrinsicMethod()
+    {
+        return isDAAPackedDecimalIntrinsicMethod(this->TR_ResolvedMethod::getRecognizedMethod());
+    }
+
+    bool isDAAExternalDecimalIntrinsicMethod()
+    {
+        return isDAAExternalDecimalIntrinsicMethod(this->TR_ResolvedMethod::getRecognizedMethod());
+    }
 
 protected:
     TR_ResolvedMethod *aotMaskResolvedPossiblyPrivateVirtualMethod(TR::Compilation *comp, TR_ResolvedMethod *method);
