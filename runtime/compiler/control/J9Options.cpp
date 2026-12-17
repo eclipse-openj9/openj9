@@ -2766,7 +2766,7 @@ bool J9::Options::fePreProcess(void *base)
 
     // enable TR_SelfTuningScratchMemoryUsageBeforeCompile if there is no swap memory
     J9MemoryInfo memInfo;
-    if ((omrsysinfo_get_memory_info(&memInfo) == 0) && (0 == memInfo.totalSwap)) {
+    if (compInfo->isSwapMemoryDisabled()) {
         self()->setOption(TR_EnableSelfTuningScratchMemoryUsageBeforeCompile);
     }
 
