@@ -1383,14 +1383,14 @@ readPool(J9CfrClassFile* classfile, U_8* data, U_8* dataEnd, U_8* segment, U_8* 
 			NEXT_U32(info->slot2, index);
 #endif
 			i++;
-			classfile->constantPool[i].tag = CFR_CONSTANT_Null;
-			i++;
-			if (i > classfile->constantPoolCount) {
+			if (i >= classfile->constantPoolCount) {
 				/* Incomplete long or double constant. This means that n+1 is out of range. */
 				errorCode = J9NLS_CFR_ERR_BAD_INDEX__ID;
 				offset = (U_32) (index - data - 1);
 				goto _errorFound;
 			}
+			classfile->constantPool[i].tag = CFR_CONSTANT_Null;
+			i++;
 			break;
 
 		case CFR_CONSTANT_MethodType:
@@ -1528,7 +1528,7 @@ checkPool(J9CfrClassFile* classfile, U_8* segment, U_8* poolStart, I_32 *maxBoot
 
 		case CFR_CONSTANT_Class:
 			/* Must be a UTF8. */
-			if ((!(info->slot1)) || (info->slot1 > count)) {
+			if ((!(info->slot1)) || (info->slot1 >= count)) {
 				errorCode = J9NLS_CFR_ERR_BAD_INDEX__ID;
 				goto _errorFound;
 			}
@@ -1544,7 +1544,7 @@ checkPool(J9CfrClassFile* classfile, U_8* segment, U_8* poolStart, I_32 *maxBoot
 
 		case CFR_CONSTANT_String:
 			/* Must be a UTF8. */
-			if ((!(info->slot1)) || (info->slot1 > count)) {
+			if ((!(info->slot1)) || (info->slot1 >= count)) {
 				errorCode = J9NLS_CFR_ERR_BAD_INDEX__ID;
 				goto _errorFound;
 			}
@@ -1558,7 +1558,7 @@ checkPool(J9CfrClassFile* classfile, U_8* segment, U_8* poolStart, I_32 *maxBoot
 		case CFR_CONSTANT_Fieldref:
 		case CFR_CONSTANT_Methodref:
 		case CFR_CONSTANT_InterfaceMethodref:
-			if (!(info->slot1) || (info->slot1 > count)) {
+			if (!(info->slot1) || (info->slot1 >= count)) {
 				errorCode = J9NLS_CFR_ERR_BAD_INDEX__ID;
 				goto _errorFound;
 			}
@@ -1567,7 +1567,7 @@ checkPool(J9CfrClassFile* classfile, U_8* segment, U_8* poolStart, I_32 *maxBoot
 				goto _errorFound;
 			}
 
-			if (!(info->slot2) || (info->slot2 > count)) {
+			if (!(info->slot2) || (info->slot2 >= count)) {
 				errorCode = J9NLS_CFR_ERR_BAD_INDEX__ID;
 				goto _errorFound;
 			}
@@ -1579,7 +1579,7 @@ checkPool(J9CfrClassFile* classfile, U_8* segment, U_8* poolStart, I_32 *maxBoot
 			break;
 
 		case CFR_CONSTANT_NameAndType:
-			if ((!(info->slot1)) || (info->slot1 > count)) {
+			if ((!(info->slot1)) || (info->slot1 >= count)) {
 				errorCode = J9NLS_CFR_ERR_BAD_INDEX__ID;
 				goto _errorFound;
 			}
@@ -1588,7 +1588,7 @@ checkPool(J9CfrClassFile* classfile, U_8* segment, U_8* poolStart, I_32 *maxBoot
 				goto _errorFound;
 			}
 
-			if ((!(info->slot2)) || (info->slot2 > count)) {
+			if ((!(info->slot2)) || (info->slot2 >= count)) {
 				errorCode = J9NLS_CFR_ERR_BAD_INDEX__ID;
 				goto _errorFound;
 			}
@@ -1601,7 +1601,7 @@ checkPool(J9CfrClassFile* classfile, U_8* segment, U_8* poolStart, I_32 *maxBoot
 
 
 		case CFR_CONSTANT_MethodType:
-			if (!(info->slot1) || (info->slot1 > count)) {
+			if (!(info->slot1) || (info->slot1 >= count)) {
 				errorCode = J9NLS_CFR_ERR_BAD_INDEX__ID;
 				goto _errorFound;
 			}
@@ -1621,7 +1621,7 @@ checkPool(J9CfrClassFile* classfile, U_8* segment, U_8* poolStart, I_32 *maxBoot
 			 */
 
 			/* Ensure the ref field is a valid cpEntry index */
-			if (!(info->slot2) || (info->slot2 > count)) {
+			if (!(info->slot2) || (info->slot2 >= count)) {
 				errorCode = J9NLS_CFR_ERR_BAD_INDEX__ID;
 				goto _errorFound;
 			}
@@ -1669,7 +1669,7 @@ checkPool(J9CfrClassFile* classfile, U_8* segment, U_8* poolStart, I_32 *maxBoot
 			}
 
 			/* Slot2 is a NAS */
-			if (!(info->slot2) || (info->slot2 > count)) {
+			if (!(info->slot2) || (info->slot2 >= count)) {
 				errorCode = J9NLS_CFR_ERR_BAD_INDEX__ID;
 				goto _errorFound;
 			}
@@ -3623,6 +3623,9 @@ readAnnotations(J9CfrClassFile * classfile, J9CfrAnnotation * pAnnotations, U_32
 		for (j = 0; j < annotationList[i].numberOfElementValuePairs; j++) {
 			CHECK_EOF(2);
 			NEXT_U16(annotationList[i].elementValuePairs[j].elementNameIndex, index);
+			if (annotationList[i].elementValuePairs[j].elementNameIndex >= classfile->constantPoolCount) {
+				return BCT_ERR_INVALID_ANNOTATION;
+			}
 
 			result = readAnnotationElement(classfile, &annotationList[i].elementValuePairs[j].value,
 					data, dataEnd, segment, segmentEnd, &index, &freePointer, flags, availableOSStackSpace, startingSP);
@@ -3835,6 +3838,9 @@ readAnnotationElement(J9CfrClassFile * classfile, J9CfrAnnotationElement ** pAnn
 
 		CHECK_EOF(2);
 		NEXT_U16(((J9CfrAnnotationElementPrimitive *)element)->constValueIndex, index);
+		if (((J9CfrAnnotationElementPrimitive *)element)->constValueIndex >= classfile->constantPoolCount) {
+			return BCT_ERR_INVALID_ANNOTATION;
+		}
 		break;
 
 	case 'e':
@@ -3869,6 +3875,9 @@ readAnnotationElement(J9CfrClassFile * classfile, J9CfrAnnotationElement ** pAnn
 
 		CHECK_EOF(2);
 		NEXT_U16(((J9CfrAnnotationElementClass *)element)->classInfoIndex, index);
+		if (((J9CfrAnnotationElementClass *)element)->classInfoIndex >= classfile->constantPoolCount) {
+			return BCT_ERR_INVALID_ANNOTATION;
+		}
 		break;
 
 	case '@':
