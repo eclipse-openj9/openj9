@@ -970,28 +970,28 @@ public Constructor<T> getConstructor(Class<?>... parameterTypes)
 
 	/*[PR CMVC 114820, CMVC 115873, CMVC 116166] add reflection cache */
 	if (parameterTypes == null) parameterTypes = EmptyParameters;
-	Constructor<T> cachedConstructor = lookupCachedConstructor(parameterTypes);
-	if (cachedConstructor != null && Modifier.isPublic(cachedConstructor.getModifiers())) {
-		return cachedConstructor;
+	Constructor<T>[] cachedConstructors = lookupCachedConstructors(CacheKey.PublicConstructorsKey);
+	if (cachedConstructors != null) {
+		for (Constructor<T> ctor : cachedConstructors) {
+			if (Arrays.equals(parameterTypes, ctor.getParameterTypes())) {
+				return ctor;
+			}
+		}
 	}
 
 	/*[PR CMVC 192714,194493] prepare the class before attempting to access members */
 	J9VMInternals.prepare(this);
 
-	Constructor<T> rc;
-	// Handle the default constructor case upfront
-	if (parameterTypes.length == 0) {
-		rc = getConstructorImpl(parameterTypes, "()V"); //$NON-NLS-1$
-	} else {
-		parameterTypes = parameterTypes.clone();
-		// Build a signature for the requested method.
-		String signature = getParameterTypesSignature(true, "<init>", parameterTypes, "V"); //$NON-NLS-1$ //$NON-NLS-2$
-		rc = getConstructorImpl(parameterTypes, signature);
-		if (rc != null)
-			rc = checkParameterTypes(rc, parameterTypes);
+	Constructor<T>[] constructors = getConstructorsImpl();
+	if (constructors != null) {
+		Constructor<T>[] copied = cacheConstructors(constructors, CacheKey.PublicConstructorsKey);
+		for (Constructor<T> ctor : copied) {
+			if (Arrays.equals(parameterTypes, ctor.getParameterTypes())) {
+				return ctor;
+			}
+		}
 	}
-	if (rc == null) throw newNoSuchMethodException("<init>", parameterTypes); //$NON-NLS-1$
-	return cacheConstructor(rc);
+	throw newNoSuchMethodException("<init>", parameterTypes); //$NON-NLS-1$
 }
 
 /**
@@ -1134,28 +1134,28 @@ public Constructor<T> getDeclaredConstructor(Class<?>... parameterTypes)
 
 	/*[PR CMVC 114820, CMVC 115873, CMVC 116166] add reflection cache */
 	if (parameterTypes == null) parameterTypes = EmptyParameters;
-	Constructor<T> cachedConstructor = lookupCachedConstructor(parameterTypes);
-	if (cachedConstructor != null) {
-		return cachedConstructor;
+	Constructor<T>[] cachedConstructors = lookupCachedConstructors(CacheKey.DeclaredConstructorsKey);
+	if (cachedConstructors != null) {
+		for (Constructor<T> ctor : cachedConstructors) {
+			if (Arrays.equals(parameterTypes, ctor.getParameterTypes())) {
+				return ctor;
+			}
+		}
 	}
 
 	/*[PR CMVC 192714,194493] prepare the class before attempting to access members */
 	J9VMInternals.prepare(this);
 
-	Constructor<T> rc;
-	// Handle the default constructor case upfront
-	if (parameterTypes.length == 0) {
-		rc = getDeclaredConstructorImpl(parameterTypes, "()V"); //$NON-NLS-1$
-	} else {
-		parameterTypes = parameterTypes.clone();
-		// Build a signature for the requested method.
-		String signature = getParameterTypesSignature(true, "<init>", parameterTypes, "V"); //$NON-NLS-1$ //$NON-NLS-2$
-		rc = getDeclaredConstructorImpl(parameterTypes, signature);
-		if (rc != null)
-			rc = checkParameterTypes(rc, parameterTypes);
+	Constructor<T>[] constructors = getDeclaredConstructorsImpl();
+	if (constructors != null) {
+		Constructor<T>[] copied = cacheConstructors(constructors, CacheKey.DeclaredConstructorsKey);
+		for (Constructor<T> ctor : copied) {
+			if (Arrays.equals(parameterTypes, ctor.getParameterTypes())) {
+				return ctor;
+			}
+		}
 	}
-	if (rc == null) throw newNoSuchMethodException("<init>", parameterTypes); //$NON-NLS-1$
-	return cacheConstructor(rc);
+	throw newNoSuchMethodException("<init>", parameterTypes); //$NON-NLS-1$
 }
 
 /**
