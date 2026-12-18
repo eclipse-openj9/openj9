@@ -970,27 +970,28 @@ public Constructor<T> getConstructor(Class<?>... parameterTypes)
 
 	/*[PR CMVC 114820, CMVC 115873, CMVC 116166] add reflection cache */
 	if (parameterTypes == null) parameterTypes = EmptyParameters;
-	Constructor<T> cachedConstructor = lookupCachedConstructor(parameterTypes);
-	if (cachedConstructor != null && Modifier.isPublic(cachedConstructor.getModifiers())) {
-		return cachedConstructor;
+	Constructor<T>[] cachedConstructors = lookupCachedConstructors(CacheKey.PublicConstructorsKey);
+	if (cachedConstructors != null) {
+		for (Constructor<T> ctor : cachedConstructors) {
+			if (Arrays.equals(parameterTypes, ctor.getParameterTypes())) {
+				return ctor;
+			}
+		}
 	}
 
 	/*[PR CMVC 192714,194493] prepare the class before attempting to access members */
 	J9VMInternals.prepare(this);
 
 	Constructor<T>[] constructors = getConstructorsImpl();
-	Constructor<T> rc = null;
 	if (constructors != null) {
-		for (Constructor<T> ctor : constructors) {
+		Constructor<T>[] copied = cacheConstructors(constructors, CacheKey.PublicConstructorsKey);
+		for (Constructor<T> ctor : copied) {
 			if (Arrays.equals(parameterTypes, ctor.getParameterTypes())) {
-				if (rc == null) {
-					rc = ctor;
-				}
+				return ctor;
 			}
 		}
 	}
-	if (rc == null) throw newNoSuchMethodException("<init>", parameterTypes); //$NON-NLS-1$
-	return cacheConstructor(rc);
+	throw newNoSuchMethodException("<init>", parameterTypes); //$NON-NLS-1$
 }
 
 /**
@@ -1133,27 +1134,28 @@ public Constructor<T> getDeclaredConstructor(Class<?>... parameterTypes)
 
 	/*[PR CMVC 114820, CMVC 115873, CMVC 116166] add reflection cache */
 	if (parameterTypes == null) parameterTypes = EmptyParameters;
-	Constructor<T> cachedConstructor = lookupCachedConstructor(parameterTypes);
-	if (cachedConstructor != null) {
-		return cachedConstructor;
+	Constructor<T>[] cachedConstructors = lookupCachedConstructors(CacheKey.DeclaredConstructorsKey);
+	if (cachedConstructors != null) {
+		for (Constructor<T> ctor : cachedConstructors) {
+			if (Arrays.equals(parameterTypes, ctor.getParameterTypes())) {
+				return ctor;
+			}
+		}
 	}
 
 	/*[PR CMVC 192714,194493] prepare the class before attempting to access members */
 	J9VMInternals.prepare(this);
 
 	Constructor<T>[] constructors = getDeclaredConstructorsImpl();
-	Constructor<T> rc = null;
 	if (constructors != null) {
-		for (Constructor<T> ctor : constructors) {
+		Constructor<T>[] copied = cacheConstructors(constructors, CacheKey.DeclaredConstructorsKey);
+		for (Constructor<T> ctor : copied) {
 			if (Arrays.equals(parameterTypes, ctor.getParameterTypes())) {
-				if (rc == null) {
-					rc = ctor;
-				}
+				return ctor;
 			}
 		}
 	}
-	if (rc == null) throw newNoSuchMethodException("<init>", parameterTypes); //$NON-NLS-1$
-	return cacheConstructor(rc);
+	throw newNoSuchMethodException("<init>", parameterTypes); //$NON-NLS-1$
 }
 
 /**
