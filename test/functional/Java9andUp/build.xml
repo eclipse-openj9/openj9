@@ -41,7 +41,7 @@
 	<property name="dest_module_bin" location="${DEST}/module_bin"/>
 	<property name="build" location="./bin"/>
 	<property name="transformerListener" location="${TEST_ROOT}/Utils/src"/>
-	<property name="LIB" value="asm_all,testng,jcommander"/>
+	<property name="LIB" value="asm_all,asmtools,testng,jcommander"/>
 	<import file="${TEST_ROOT}/TKG/scripts/getDependencies.xml"/>
 
 	<!--<property name="src.level" value="1.9"/>
