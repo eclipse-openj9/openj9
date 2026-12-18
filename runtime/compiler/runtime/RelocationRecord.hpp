@@ -516,6 +516,20 @@ protected:
         uintptr_t oldValue);
 };
 
+class TR_RelocationRecordConstantPoolAddress : public TR_RelocationRecordConstantPool {
+public:
+    TR_RelocationRecordConstantPoolAddress() {}
+
+    TR_RelocationRecordConstantPoolAddress(TR_RelocationRuntime *reloRuntime, TR_RelocationRecordBinaryTemplate *record)
+        : TR_RelocationRecordConstantPool(reloRuntime, record)
+    {}
+
+    virtual const char *name();
+
+    virtual TR_RelocationErrorCode applyRelocation(TR_RelocationRuntime *reloRuntime, TR_RelocationTarget *reloTarget,
+        uint8_t *reloLocation);
+};
+
 class TR_RelocationRecordConstantPoolWithIndex : public TR_RelocationRecordConstantPool {
 public:
     TR_RelocationRecordConstantPoolWithIndex() {}
