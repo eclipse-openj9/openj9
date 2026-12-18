@@ -18,6 +18,7 @@
  * [2] https://openjdk.org/legal/assembly-exception.html
  *
  * SPDX-License-Identifier: EPL-2.0 OR Apache-2.0 OR GPL-2.0-only WITH Classpath-exception-2.0 OR GPL-2.0-only WITH OpenJDK-assembly-exception-1.0
+ * Assisted-by: IBM Bob
  *******************************************************************************/
 
 #include "env/j9method.h"
@@ -4378,6 +4379,13 @@ void TR_ResolvedJ9Method::construct()
             } else if ((classNameLen == 32) && !strncmp(className, "java/lang/invoke/InterfaceHandle", 32)) {
                 if (!strncmp(name, "invokeExact_thunkArchetype_", 27))
                     setRecognizedMethodInfo(TR::java_lang_invoke_InterfaceHandle_invokeExact);
+            } else if (classNameLen >= 30 && classNameLen <= 33 && nameLen == 6
+                && !strncmp(className, "jdk/incubator/vector/", 21)
+                && !strncmp(className + classNameLen - 6, "Vector", 6) && !strncmp(name, "opKind", 6) && sigLen == 51
+                && !strncmp(sig, "(Ljdk/incubator/vector/VectorOperators$Operator;I)Z", 51)) {
+                // Matches opKind(Operator, int) of ByteVector, ShortVector, IntVector, LongVector, FloatVector
+                // and DoubleVector, which all share the same handling.
+                setRecognizedMethodInfo(TR::jdk_incubator_vector_XVector_opKind);
             }
 #if defined(J9VM_OPT_OPENJDK_METHODHANDLE)
             // The classes containing VarHandle operator or access methods also contain methods that provide other
