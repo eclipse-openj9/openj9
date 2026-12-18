@@ -29,6 +29,7 @@
 #include "j9port.h"
 #include "modron.h"
 #include "omr.h"
+#include "vm_api.h"
 
 #include "ClassIteratorClassSlots.hpp"
 #include "ClassIteratorDeclarationOrder.hpp"
@@ -94,6 +95,7 @@ j9gc_ext_reachable_objects_do(
 #endif /* J9VM_OPT_JVMTI */
 		referenceChainWalker.setTrackVisibleStackFrameDepth(0 != (walkFlags & J9_MU_WALK_TRACK_VISIBLE_FRAME_DEPTH));
 		referenceChainWalker.setPreindexInterfaceFields(0 != (walkFlags & J9_MU_WALK_PREINDEX_INTERFACE_FIELDS));
+		referenceChainWalker.setIncludeClassLoaderClasses(0 != (walkFlags & J9_MU_WALK_CLASSLOADER_CLASSES));
 #if JAVA_SPEC_VERSION >= 19
 		referenceChainWalker.includeVThreadObject();
 #endif /* JAVA_SPEC_VERSION >= 19 */
@@ -130,6 +132,7 @@ j9gc_ext_reachable_from_object_do(
 	MM_ReferenceChainWalker referenceChainWalker(env, TEMP_RCW_STACK_SIZE, userCallback, userData);
 	if (referenceChainWalker.initialize(env)) {
 		referenceChainWalker.setPreindexInterfaceFields(0 != (walkFlags & J9_MU_WALK_PREINDEX_INTERFACE_FIELDS));
+		referenceChainWalker.setIncludeClassLoaderClasses(0 != (walkFlags & J9_MU_WALK_CLASSLOADER_CLASSES));
 #if JAVA_SPEC_VERSION >= 19
 		referenceChainWalker.includeVThreadObject();
 #endif /* JAVA_SPEC_VERSION >= 19 */
@@ -366,8 +369,13 @@ MM_ReferenceChainWalker::scanObject(J9Object *objectPtr)
 	case GC_ObjectModel::SCAN_ATOMIC_MARKABLE_REFERENCE_OBJECT:
 	case GC_ObjectModel::SCAN_MIXED_OBJECT:
 	case GC_ObjectModel::SCAN_CLASS_OBJECT:
+		scanMixedObject(objectPtr);
+		break;
 	case GC_ObjectModel::SCAN_CLASSLOADER_OBJECT:
 		scanMixedObject(objectPtr);
+		if (_includeClassLoaderClasses && !_isTerminating) {
+			scanClassLoaderClasses(objectPtr);
+		}
 		break;
 	case GC_ObjectModel::SCAN_CONTINUATION_OBJECT:
 		scanContinuationObject(objectPtr);
@@ -387,6 +395,30 @@ MM_ReferenceChainWalker::scanObject(J9Object *objectPtr)
 
 	if (J9GC_IS_INITIALIZED_HEAPCLASS((J9VMThread*)_env->getLanguageVMThread(), objectPtr)) {
 		scanClass(J9VM_J9CLASS_FROM_HEAPCLASS((J9VMThread*)_env->getLanguageVMThread(), objectPtr));
+	}
+}
+
+void
+MM_ReferenceChainWalker::scanClassLoaderClasses(J9Object *loaderObject)
+{
+	J9VMThread *vmThread = (J9VMThread *)_env->getLanguageVMThread();
+	J9ClassLoader *loader = J9VMJAVALANGCLASSLOADER_VMREF(vmThread, loaderObject);
+	if ((NULL == loader) || J9_ARE_ANY_BITS_SET(loader->flags, J9CLASSLOADER_ANON_CLASS_LOADER)) {
+		return;
+	}
+
+	J9InternalVMFunctions const *vmFuncs = _javaVM->internalVMFunctions;
+	J9HashTableState walkState;
+	J9Class *clazz = vmFuncs->hashClassTableStartDo(loader, &walkState, J9_HASH_TABLE_STATE_FLAG_SKIP_HIDDEN);
+	while (NULL != clazz) {
+		/* The table also contains classes for which this is only the initiating loader. */
+		if (loader == clazz->classLoader) {
+			doClassSlot(clazz, J9GC_REFERENCE_TYPE_CLASSLOADER_CLASS, -1, loaderObject);
+			if (_isTerminating) {
+				break;
+			}
+		}
+		clazz = vmFuncs->hashClassTableNextDo(&walkState);
 	}
 }
 
