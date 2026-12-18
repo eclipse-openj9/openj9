@@ -978,17 +978,16 @@ public Constructor<T> getConstructor(Class<?>... parameterTypes)
 	/*[PR CMVC 192714,194493] prepare the class before attempting to access members */
 	J9VMInternals.prepare(this);
 
-	Constructor<T> rc;
-	// Handle the default constructor case upfront
-	if (parameterTypes.length == 0) {
-		rc = getConstructorImpl(parameterTypes, "()V"); //$NON-NLS-1$
-	} else {
-		parameterTypes = parameterTypes.clone();
-		// Build a signature for the requested method.
-		String signature = getParameterTypesSignature(true, "<init>", parameterTypes, "V"); //$NON-NLS-1$ //$NON-NLS-2$
-		rc = getConstructorImpl(parameterTypes, signature);
-		if (rc != null)
-			rc = checkParameterTypes(rc, parameterTypes);
+	Constructor<T>[] constructors = getConstructorsImpl();
+	Constructor<T> rc = null;
+	if (constructors != null) {
+		for (Constructor<T> ctor : constructors) {
+			if (Arrays.equals(parameterTypes, ctor.getParameterTypes())) {
+				if (rc == null) {
+					rc = ctor;
+				}
+			}
+		}
 	}
 	if (rc == null) throw newNoSuchMethodException("<init>", parameterTypes); //$NON-NLS-1$
 	return cacheConstructor(rc);
@@ -1142,17 +1141,16 @@ public Constructor<T> getDeclaredConstructor(Class<?>... parameterTypes)
 	/*[PR CMVC 192714,194493] prepare the class before attempting to access members */
 	J9VMInternals.prepare(this);
 
-	Constructor<T> rc;
-	// Handle the default constructor case upfront
-	if (parameterTypes.length == 0) {
-		rc = getDeclaredConstructorImpl(parameterTypes, "()V"); //$NON-NLS-1$
-	} else {
-		parameterTypes = parameterTypes.clone();
-		// Build a signature for the requested method.
-		String signature = getParameterTypesSignature(true, "<init>", parameterTypes, "V"); //$NON-NLS-1$ //$NON-NLS-2$
-		rc = getDeclaredConstructorImpl(parameterTypes, signature);
-		if (rc != null)
-			rc = checkParameterTypes(rc, parameterTypes);
+	Constructor<T>[] constructors = getDeclaredConstructorsImpl();
+	Constructor<T> rc = null;
+	if (constructors != null) {
+		for (Constructor<T> ctor : constructors) {
+			if (Arrays.equals(parameterTypes, ctor.getParameterTypes())) {
+				if (rc == null) {
+					rc = ctor;
+				}
+			}
+		}
 	}
 	if (rc == null) throw newNoSuchMethodException("<init>", parameterTypes); //$NON-NLS-1$
 	return cacheConstructor(rc);
