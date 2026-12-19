@@ -628,7 +628,7 @@ Java_jdk_jfr_internal_JVM_retransformClasses(JNIEnv *env, jobject obj, jobjectAr
 	jclass *classesPtr = buf;
 
 	if (arrayLength > (jsize)(sizeof(buf)/sizeof(jclass))) {
-		classesPtr = (jclass *)j9mem_allocate_memory(arrayLength, J9MEM_CATEGORY_JFR);
+		classesPtr = (jclass *)j9mem_allocate_memory(arrayLength * sizeof(jclass), J9MEM_CATEGORY_JFR);
 		if (NULL == classesPtr) {
 			vmFuncs->internalEnterVMFromJNI(currentThread);
 			vmFuncs->setNativeOutOfMemoryError(currentThread, 0, 0);
