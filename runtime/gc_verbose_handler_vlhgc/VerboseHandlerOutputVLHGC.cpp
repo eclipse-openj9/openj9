@@ -766,7 +766,7 @@ MM_VerboseHandlerOutputVLHGC::getCycleType(UDATA type)
 {
 	const char *cycleType = NULL;
 
-	switch (type) {
+	switch (MM_GCExtensionsBase::getCleanCycleType(type)) {
 	case OMR_GC_CYCLE_TYPE_VLHGC_PARTIAL_GARBAGE_COLLECT:
 		cycleType = "partial gc";
 		break;
