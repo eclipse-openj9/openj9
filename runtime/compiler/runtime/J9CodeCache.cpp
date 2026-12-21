@@ -127,6 +127,7 @@ bool J9::CodeCache::initialize(TR::CodeCacheManager *manager, TR::CodeCacheMemor
         config._trampolineSpacePercentage = percentageToUse;
     }
 
+#if defined(LINUX) // Memory disclaim is only available on Linux
     if (manager->isAOTDisclaimEnabled() && !manager->isDisclaimEnabled()) {
         // Advise the kernel on huge page usage for the code segment backing memory.
         // AOT-loaded code uses 4KB pages to avoid pinning large THP mappings for
@@ -222,6 +223,7 @@ bool J9::CodeCache::initialize(TR::CodeCacheManager *manager, TR::CodeCacheMemor
             }
         }
     }
+#endif /* defined(LINUX) */
 
     if (!self()->OMR::CodeCache::initialize(manager, codeCacheSegment, allocatedCodeCacheSizeInBytes, kind))
         return false;
