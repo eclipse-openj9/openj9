@@ -944,6 +944,11 @@ initializeSystemProperties(J9JavaVM *vm)
 	}
 #endif /* JAVA_SPEC_VERSION < 18 */
 
+	rc = addSystemProperty(vm, "sun.nio.PageAlignDirectMemory", "false", J9SYSPROP_FLAG_WRITEABLE);
+	if (J9SYSPROP_ERROR_NONE != rc) {
+		goto fail;
+	}
+
 	/* Create the -D properties. This may override any of the writeable properties above.
 	    Should the command line override read-only props? */
 	for (i = 0; i < initArgs->nOptions; ++i) {
@@ -1083,11 +1088,6 @@ initializeSystemProperties(J9JavaVM *vm)
 				goto fail;
 			}
 		}
-	}
-
-	rc = addSystemProperty(vm, "sun.nio.PageAlignDirectMemory", "false", J9SYSPROP_FLAG_WRITEABLE);
-	if (J9SYSPROP_ERROR_NONE != rc) {
-		goto fail;
 	}
 
 #if defined(J9VM_OPT_OPENJDK_METHODHANDLE)
