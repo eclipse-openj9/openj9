@@ -62,7 +62,7 @@ SPDX-License-Identifier: EPL-2.0 OR Apache-2.0 OR GPL-2.0-only WITH Classpath-ex
 				encoding="ISO-8859-1">
 				<compilerarg line='--add-reads org.openj9test.modularity.@{mod}=ALL-UNNAMED' />
 				<compilerarg line='--add-exports java.base/jdk.internal.misc=ALL-UNNAMED' />
-				<compilerarg line='--enable-preview --source ${JDK_VERSION}' />
+				<compilerarg line='--source ${JDK_VERSION}' />
 				<compilerarg line="--module-path ${module_bin_root} -d ${module_bin_root}/${MODULE_NAME_ROOT}.@{mod}" />
 				<classpath>
 					<pathelement location="${LIB_DIR}/testng.jar" />
@@ -95,7 +95,7 @@ SPDX-License-Identifier: EPL-2.0 OR Apache-2.0 OR GPL-2.0-only WITH Classpath-ex
 			<src path="${src}" />
 			<src path="${TestUtilities}" />
 			<exclude name="**/modules/**" />
-			<compilerarg line='--enable-preview --source ${JDK_VERSION}' />
+			<compilerarg line='--source ${JDK_VERSION}' />
 			<compilerarg line='--add-exports java.base/jdk.internal.misc=ALL-UNNAMED' />
 			<compilerarg line='--add-opens java.base/jdk.internal.misc=ALL-UNNAMED' />
 			<compilerarg line='--add-opens java.base/java.lang=ALL-UNNAMED' />
