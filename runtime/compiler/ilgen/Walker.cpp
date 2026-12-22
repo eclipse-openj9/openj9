@@ -18,6 +18,7 @@
  * [2] https://openjdk.org/legal/assembly-exception.html
  *
  * SPDX-License-Identifier: EPL-2.0 OR Apache-2.0 OR GPL-2.0-only WITH Classpath-exception-2.0 OR GPL-2.0-only WITH OpenJDK-assembly-exception-1.0
+ * Assisted-by: IBM Bob
  *******************************************************************************/
 
 #include <algorithm>
@@ -4060,6 +4061,25 @@ static TR::SymbolReference *getPrimitiveValueFieldSymbolReference(TR_J9ByteCodeI
     return createLoadFieldSymRef(generator->comp(), fieldClass, "value", /*nullIfNotFound*/ true);
 }
 
+/** @brief
+ *   Releases the references held by an indirectCallFirstChild (e.g. the vft load built by genInvokeWithVFTChild())
+ *   that ended up not being used because no call node was created. The node itself has no references, so it is
+ *   simply dropped; this only undoes the reference it holds on its children.
+ *
+ *   Must be called only after any replacement IL that uses the receiver has been generated, so that the receiver does
+ *   not transiently drop to a reference count of zero.
+ *
+ * @param indirectCallFirstChild
+ *   The unused first child of the abandoned indirect call, or NULL for a direct call.
+ */
+static void releaseUnusedIndirectCallFirstChild(TR::Node *indirectCallFirstChild)
+{
+    if (indirectCallFirstChild) {
+        indirectCallFirstChild->incReferenceCount();
+        indirectCallFirstChild->recursivelyDecReferenceCount();
+    }
+}
+
 TR::Node *TR_J9ByteCodeIlGenerator::genInvoke(TR::SymbolReference *symRef, TR::Node *indirectCallFirstChild,
     TR::Node *invokedynamicReceiver, int32_t numExpectedArgs)
 {
@@ -4103,6 +4123,7 @@ TR::Node *TR_J9ByteCodeIlGenerator::genInvokeInner(TR::SymbolReference *symRef, 
             pop();
 
         push(result);
+        releaseUnusedIndirectCallFirstChild(indirectCallFirstChild);
         return NULL; // no call node
     }
 
@@ -4125,6 +4146,7 @@ TR::Node *TR_J9ByteCodeIlGenerator::genInvokeInner(TR::SymbolReference *symRef, 
 
             if (auto fieldSymRef = getPrimitiveValueFieldSymbolReference(this, method)) {
                 loadInstance(fieldSymRef);
+                releaseUnusedIndirectCallFirstChild(indirectCallFirstChild);
                 return NULL;
             }
 
@@ -4495,6 +4517,7 @@ TR::Node *TR_J9ByteCodeIlGenerator::genInvokeInner(TR::SymbolReference *symRef, 
     if (symbol->getRecognizedMethod() == TR::com_ibm_jit_JITHelpers_supportsIntrinsicCaseConversion) {
         pop(); // pop the receiver since it's not used
         loadConstant(TR::iconst, cg()->getSupportsInlineStringCaseConversion() ? 1 : 0);
+        releaseUnusedIndirectCallFirstChild(indirectCallFirstChild);
         return NULL;
     }
 
