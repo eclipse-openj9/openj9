@@ -509,6 +509,7 @@ j9gc_initialize_parse_gc_colon(J9JavaVM *javaVM, char **scan_start)
 		}
 		if ((50 > value) || (90 < value)) {
 			j9nls_printf(PORTLIB, J9NLS_ERROR, J9NLS_GC_OPTIONS_INTEGER_OUT_OF_RANGE, "scvTiltRatioMax=", (UDATA)50, (UDATA)90);
+			goto _error;
 		}
 
 		extensions->survivorSpaceMinimumSizeRatio = (100 - value) / (double)100.0;
@@ -521,6 +522,7 @@ j9gc_initialize_parse_gc_colon(J9JavaVM *javaVM, char **scan_start)
 		}
 		if ((50 > value) || (90 < value)) {
 			j9nls_printf(PORTLIB, J9NLS_ERROR, J9NLS_GC_OPTIONS_INTEGER_OUT_OF_RANGE, "scvTiltRatioMin=", (UDATA)50, (UDATA)90);
+			goto _error;
 		}
 
 		extensions->survivorSpaceMaximumSizeRatio = (100 - value) / (double)100.0;
