@@ -120,8 +120,8 @@ final class MethodHandleResolver {
 
 		Class<?> typeClass = fromFieldDescriptorString(fieldDescriptor, access.getClassloader(classObject));
 
-		int bsmIndex = UNSAFE.getShort(bsmData);
-		int bsmArgCount = UNSAFE.getShort(bsmData + BSM_ARGUMENT_COUNT_OFFSET);
+		int bsmIndex = UNSAFE.getChar(bsmData);
+		int bsmArgCount = UNSAFE.getChar(bsmData + BSM_ARGUMENT_COUNT_OFFSET);
 		long bsmArgs = bsmData + BSM_ARGUMENTS_OFFSET;
 
 		MethodHandle bsm = getCPMethodHandleAt(internalConstantPool, bsmIndex);
@@ -255,8 +255,8 @@ final class MethodHandleResolver {
 			type = MethodTypeHelper.vmResolveFromMethodDescriptorString(methodDescriptor, access.getClassloader(classObject), null);
 /*[ENDIF] JAVA_SPEC_VERSION >= 11*/
 
-			int bsmIndex = UNSAFE.getShort(bsmData);
-			int bsmArgCount = UNSAFE.getShort(bsmData + BSM_ARGUMENT_COUNT_OFFSET);
+			int bsmIndex = UNSAFE.getChar(bsmData);
+			int bsmArgCount = UNSAFE.getChar(bsmData + BSM_ARGUMENT_COUNT_OFFSET);
 			long bsmArgs = bsmData + BSM_ARGUMENTS_OFFSET;
 			MethodHandle bsm = getCPMethodHandleAt(internalConstantPool, bsmIndex);
 			if (bsm == null) {
@@ -352,8 +352,8 @@ final class MethodHandleResolver {
 				err.initCause(e);
 				throw err;
 			}
-			int bsmIndex = UNSAFE.getShort(bsmData);
-			int bsmArgCount = UNSAFE.getShort(bsmData + BSM_ARGUMENT_COUNT_OFFSET);
+			int bsmIndex = UNSAFE.getChar(bsmData);
+			int bsmArgCount = UNSAFE.getChar(bsmData + BSM_ARGUMENT_COUNT_OFFSET);
 			long bsmArgs = bsmData + BSM_ARGUMENTS_OFFSET;
 			MethodHandle bsm = getCPMethodHandleAt(internalConstantPool, bsmIndex);
 			if (bsm == null) {
@@ -622,7 +622,7 @@ final class MethodHandleResolver {
 		ConstantPool cp = access.getConstantPool(internalConstantPool);
 
 		int staticArgIndex = BSM_OPTIONAL_ARGUMENTS_START_INDEX + argIndex;
-		short index = UNSAFE.getShort(bsmArgs + (argIndex * BSM_ARGUMENT_SIZE));
+		int index = UNSAFE.getChar(bsmArgs + (argIndex * BSM_ARGUMENT_SIZE));
 		int cpType = getCPTypeAt(internalConstantPool, index);
 		Object cpEntry = null;
 		switch (cpType) {
