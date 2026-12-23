@@ -26,9 +26,11 @@
 
 #include "j9.h"
 #include "j9protos.h"
+#include "GCExtensionsBase.hpp"
 #include "mmprivatehook.h"
 #include "mmomrhook.h"
 #include "modronapi.hpp"
+#include "ModronAssertions.h"
 
 #define BEFORE_GC 0
 #define AFTER_GC 1
@@ -109,11 +111,29 @@ jfrPublicGCEndHook(J9HookInterface **hook, UDATA eventNum, void *eventData, void
 	J9VMThread *currentThread = (J9VMThread *)omrVMThread->_language_vmthread;
 	J9JavaVM *javaVM = currentThread->javaVM;
 	J9InternalVMFunctions *vmFuncs = javaVM->internalVMFunctions;
+	/* the OMR_GC_CYCLE_TYPE_STATE_UNSUCCESSFUL bit is set in event->cycleType in the scavenge backout case */
+	uintptr_t cycleType = MM_GCExtensionsBase::getCleanCycleType(event->cycleType);
 	/* Check cycle type and send to the correct one */
-	if ((OMR_GC_CYCLE_TYPE_SCAVENGE != event->cycleType) && (OMR_GC_CYCLE_TYPE_VLHGC_PARTIAL_GARBAGE_COLLECT != event->cycleType)) {
-		vmFuncs->jfrOldGarbageCollection(omrVMThread);
-	} else {
+	switch (cycleType) {
+	case OMR_GC_CYCLE_TYPE_SCAVENGE:
+		/* FALLTHROUGH */
+	case OMR_GC_CYCLE_TYPE_VLHGC_PARTIAL_GARBAGE_COLLECT:
 		vmFuncs->jfrYoungGarbageCollection(omrVMThread);
+		break;
+	case OMR_GC_CYCLE_TYPE_DEFAULT:
+		/* FALLTHROUGH */
+	case OMR_GC_CYCLE_TYPE_GLOBAL:
+		/* FALLTHROUGH */
+	case OMR_GC_CYCLE_TYPE_VLHGC_GLOBAL_MARK_PHASE:
+		/* FALLTHROUGH */
+	case OMR_GC_CYCLE_TYPE_VLHGC_GLOBAL_GARBAGE_COLLECT:
+		/* FALLTHROUGH */
+	case OMR_GC_CYCLE_TYPE_EPSILON:
+		vmFuncs->jfrOldGarbageCollection(omrVMThread);
+		break;
+	default:
+		Assert_MM_unreachable();
+		break;
 	}
 }
 

@@ -160,7 +160,7 @@ const char *
 MM_VerboseHandlerOutputRealtime::getCycleType(UDATA type)
 {
 	const char* cycleType = NULL;
-	switch (type) {
+	switch (MM_GCExtensionsBase::getCleanCycleType(type)) {
 	case OMR_GC_CYCLE_TYPE_DEFAULT:
 		cycleType = "default";
 		break;
