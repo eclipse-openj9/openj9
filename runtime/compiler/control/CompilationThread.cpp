@@ -1218,6 +1218,10 @@ TR::CompilationInfo::CompilationInfo(J9JITConfig *jitConfig)
     , _statNumMethodsFromJProfilingQueue(0)
     , _statTotalAotQueryTime(0)
     , _statTotalAotRelocationTime(0)
+    , _statHookClassUnloadTime(0)
+    , _statHookClassesUnloadTime(0)
+    , _statHookAnonClassesUnloadTime(0)
+    , _statHookClassLoaderUnloadTime(0)
     , _numberBytesReadInaccessible(0)
     , _numberBytesWriteInaccessible(0)
     , _flags()
@@ -1355,6 +1359,7 @@ TR::CompilationInfo::CompilationInfo(J9JITConfig *jitConfig)
     _sequencingMonitor = TR::Monitor::create("JIT-SequencingMonitor");
     _classesCachedAtServerMonitor = TR::Monitor::create("JIT-ClassesCachedAtServerMonitor");
 #endif /* defined(J9VM_OPT_JITSERVER) */
+    _enableClassUnloadHookTiming = (feGetEnv("TR_ClassUnloadHookTiming") != NULL);
 }
 
 void TR::CompilationInfo::initCPUEntitlement() { _cpuEntitlement.init(_jitConfig); }
@@ -3271,6 +3276,16 @@ void TR::CompilationInfo::stopCompilationThreads()
             fprintf(stderr, "numUpgradesDueToRI=%u\n", TR_HWProfiler::_STATS_NumUpgradesDueToRI);
 
         fprintf(stderr, "Classes loaded=%d\n", getPersistentInfo()->getNumLoadedClasses());
+        if (getEnableClassUnloadHookTiming()) {
+            fprintf(stderr, "Time spent in jitHookClassUnload: %llu us\n",
+                (unsigned long long)_statHookClassUnloadTime);
+            fprintf(stderr, "Time spent in jitHookClassesUnload: %llu us\n",
+                (unsigned long long)_statHookClassesUnloadTime);
+            fprintf(stderr, "Time spent in jitHookAnonClassesUnload: %llu us\n",
+                (unsigned long long)_statHookAnonClassesUnloadTime);
+            fprintf(stderr, "Time spent in jitHookClassLoaderUnload: %llu us\n",
+                (unsigned long long)_statHookClassLoaderUnloadTime);
+        }
 
         // assumptionTableMutex is not used, so the numbers may be a little off
         fprintf(stderr, "\tStats on assumptions:\n");
