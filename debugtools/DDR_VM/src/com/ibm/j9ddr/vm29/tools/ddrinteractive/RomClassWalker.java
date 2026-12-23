@@ -717,6 +717,13 @@ public class RomClassWalker extends ClassWalker {
 			allSlotsInAnnotationDo(U32Pointer.cast(cursor.get()), "classAnnotations");
 			cursor = cursor.add(1);
 		}
+		if (ValueTypeHelper.getValueTypeHelper().areValueTypesSupported()) {
+			if (J9ROMClassHelper.hasLoadableDescriptorsAttribute(romClass)) {
+				classWalkerCallback.addSlot(clazz, SlotType.J9_SRP, cursor, "loadableDescriptorsAttributeSRP");
+				loadableDescriptorsAttributeDo(U32Pointer.cast(cursor.get()));
+				cursor = cursor.add(1);
+			}
+		}
 		if (romClass.optionalFlags().allBitsIn(J9NonbuilderConstants.J9_ROMCLASS_OPTINFO_RECORD_ATTRIBUTE)) {
 			classWalkerCallback.addSlot(clazz, SlotType.J9_SRP, cursor, "recordAttributeSRP");
 			recordAttributeDo(U32Pointer.cast(cursor.get()));
@@ -730,11 +737,6 @@ public class RomClassWalker extends ClassWalker {
 		if (ValueTypeHelper.getValueTypeHelper().areValueTypesSupported()) {
 			if (romClass.optionalFlags().allBitsIn(J9NonbuilderConstants.J9_ROMCLASS_OPTINFO_INJECTED_INTERFACE_INFO)) {
 				classWalkerCallback.addSlot(clazz, SlotType.J9_SRP, cursor, "optionalInjectedInterfaces");
-				cursor = cursor.add(1);
-			}
-			if (J9ROMClassHelper.hasLoadableDescriptorsAttribute(romClass)) {
-				classWalkerCallback.addSlot(clazz, SlotType.J9_SRP, cursor, "loadableDescriptorsAttributeSRP");
-				loadableDescriptorsAttributeDo(U32Pointer.cast(cursor.get()));
 				cursor = cursor.add(1);
 			}
 		}
