@@ -2603,3 +2603,40 @@ J9NLS_VM_INVALID_DUMP_AGENTS.explanation=One or more -Xdump:system options conta
 J9NLS_VM_INVALID_DUMP_AGENTS.system_action=The JVM will fail to start.
 J9NLS_VM_INVALID_DUMP_AGENTS.user_response=Check and correct the listed -Xdump:system options.
 # END NON-TRANSLATABLE
+
+J9NLS_VM_CANNOT_STORE_NULL_IN_NULL_RESTRICTED_ARRAY=No es pot emmagatzemar un valor null en un array amb restricci\u00f3 de nulls
+# START NON-TRANSLATABLE
+J9NLS_VM_CANNOT_STORE_NULL_IN_NULL_RESTRICTED_ARRAY.explanation=This exception is thrown when there is an attempt to store null in a null-restricted array.
+J9NLS_VM_CANNOT_STORE_NULL_IN_NULL_RESTRICTED_ARRAY.system_action=The JVM will throw an ArrayStoreException.
+J9NLS_VM_CANNOT_STORE_NULL_IN_NULL_RESTRICTED_ARRAY.user_response=Correct the application code to avoid storing null in a null-restricted array.
+# END NON-TRANSLATABLE
+
+J9NLS_VM_CANNOT_STORE_NULL_IN_NULL_RESTRICTED_FIELD=No es pot assignar null a un camp restringit a null " %2$.*1$s "
+# START NON-TRANSLATABLE
+J9NLS_VM_CANNOT_STORE_NULL_IN_NULL_RESTRICTED_FIELD.sample_input_1=3
+J9NLS_VM_CANNOT_STORE_NULL_IN_NULL_RESTRICTED_FIELD.sample_input_2=Foo
+J9NLS_VM_CANNOT_STORE_NULL_IN_NULL_RESTRICTED_FIELD.explanation=This exception is thrown when there is an attempt to assign null to a null-restricted field.
+J9NLS_VM_CANNOT_STORE_NULL_IN_NULL_RESTRICTED_FIELD.system_action=The JVM will throw a NullPointerException.
+J9NLS_VM_CANNOT_STORE_NULL_IN_NULL_RESTRICTED_FIELD.user_response=Correct the application code to avoid assigning null to a null-restricted field.
+# END NON-TRANSLATABLE
+
+J9NLS_VM_FFM_UPCALL_UNCAUGHT_EXCEPTION=Impossible de gestionar una excepci\u00f3 no atrapada en una crida FFM
+# START NON-TRANSLATABLE
+J9NLS_VM_FFM_UPCALL_UNCAUGHT_EXCEPTION.explanation=An exception escaped a Java upcall and could not be handled by SharedUtils.handleUncaughtException().
+J9NLS_VM_FFM_UPCALL_UNCAUGHT_EXCEPTION.system_action=The JVM will terminate.
+J9NLS_VM_FFM_UPCALL_UNCAUGHT_EXCEPTION.user_response=Check the FFM upcall for uncaught exceptions. Upcalls must not throw.
+# END NON-TRANSLATABLE
+
+J9NLS_VM_FFM_UPCALL_IN_CRITICAL_DOWNCALL=No es permet una crida FFM durant una baixada cr\u00edtica (estat de fil incorrecte per a la crida)
+# START NON-TRANSLATABLE
+J9NLS_VM_FFM_UPCALL_IN_CRITICAL_DOWNCALL.explanation=An FFM upcall was made from within a critical downcall, which is not supported.
+J9NLS_VM_FFM_UPCALL_IN_CRITICAL_DOWNCALL.system_action=The JVM will terminate.
+J9NLS_VM_FFM_UPCALL_IN_CRITICAL_DOWNCALL.user_response=Do not call upcalls from a critical downcall. Remove the upcall or the critical linker option.
+# END NON-TRANSLATABLE
+
+J9NLS_VM_FFM_UPCALL_THREAD_ATTACH_FAILURE=Error irrecuperable en adjuntar el fil nadiu durant la crida ascendent FFM. VM ara sortir\u00e0
+# START NON-TRANSLATABLE
+J9NLS_VM_FFM_UPCALL_THREAD_ATTACH_FAILURE.explanation=The JVM could not attach the native thread that invoked an FFM upcall.
+J9NLS_VM_FFM_UPCALL_THREAD_ATTACH_FAILURE.system_action=The JVM will terminate.
+J9NLS_VM_FFM_UPCALL_THREAD_ATTACH_FAILURE.user_response=Check that the system has sufficient resources, such as memory and thread limits, to create a new thread.
+# END NON-TRANSLATABLE

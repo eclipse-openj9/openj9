@@ -2603,3 +2603,40 @@ J9NLS_VM_INVALID_DUMP_AGENTS.explanation=One or more -Xdump:system options conta
 J9NLS_VM_INVALID_DUMP_AGENTS.system_action=The JVM will fail to start.
 J9NLS_VM_INVALID_DUMP_AGENTS.user_response=Check and correct the listed -Xdump:system options.
 # END NON-TRANSLATABLE
+
+J9NLS_VM_CANNOT_STORE_NULL_IN_NULL_RESTRICTED_ARRAY=null \uc81c\ud55c\uc774 \uc801\uc6a9\ub41c \ubc30\uc5f4\uc5d0\ub294 null\uc744 \uc800\uc7a5\ud560 \uc218 \uc5c6\uc2b5\ub2c8\ub2e4
+# START NON-TRANSLATABLE
+J9NLS_VM_CANNOT_STORE_NULL_IN_NULL_RESTRICTED_ARRAY.explanation=This exception is thrown when there is an attempt to store null in a null-restricted array.
+J9NLS_VM_CANNOT_STORE_NULL_IN_NULL_RESTRICTED_ARRAY.system_action=The JVM will throw an ArrayStoreException.
+J9NLS_VM_CANNOT_STORE_NULL_IN_NULL_RESTRICTED_ARRAY.user_response=Correct the application code to avoid storing null in a null-restricted array.
+# END NON-TRANSLATABLE
+
+J9NLS_VM_CANNOT_STORE_NULL_IN_NULL_RESTRICTED_FIELD=null\ub85c \uc81c\ud55c\ub41c \ud544\ub4dc \u201c %2$.*1$s \u201d\uc5d0 null\uc744 \ud560\ub2f9\ud560 \uc218 \uc5c6\uc2b5\ub2c8\ub2e4
+# START NON-TRANSLATABLE
+J9NLS_VM_CANNOT_STORE_NULL_IN_NULL_RESTRICTED_FIELD.sample_input_1=3
+J9NLS_VM_CANNOT_STORE_NULL_IN_NULL_RESTRICTED_FIELD.sample_input_2=Foo
+J9NLS_VM_CANNOT_STORE_NULL_IN_NULL_RESTRICTED_FIELD.explanation=This exception is thrown when there is an attempt to assign null to a null-restricted field.
+J9NLS_VM_CANNOT_STORE_NULL_IN_NULL_RESTRICTED_FIELD.system_action=The JVM will throw a NullPointerException.
+J9NLS_VM_CANNOT_STORE_NULL_IN_NULL_RESTRICTED_FIELD.user_response=Correct the application code to avoid assigning null to a null-restricted field.
+# END NON-TRANSLATABLE
+
+J9NLS_VM_FFM_UPCALL_UNCAUGHT_EXCEPTION=FFM \uc5c5\ucf5c\uc5d0\uc11c \ucc98\ub9ac\ub418\uc9c0 \uc54a\uc740 \uc608\uc678\ub97c \ucc98\ub9ac\ud560 \uc218 \uc5c6\uc74c
+# START NON-TRANSLATABLE
+J9NLS_VM_FFM_UPCALL_UNCAUGHT_EXCEPTION.explanation=An exception escaped a Java upcall and could not be handled by SharedUtils.handleUncaughtException().
+J9NLS_VM_FFM_UPCALL_UNCAUGHT_EXCEPTION.system_action=The JVM will terminate.
+J9NLS_VM_FFM_UPCALL_UNCAUGHT_EXCEPTION.user_response=Check the FFM upcall for uncaught exceptions. Upcalls must not throw.
+# END NON-TRANSLATABLE
+
+J9NLS_VM_FFM_UPCALL_IN_CRITICAL_DOWNCALL=\uc911\ub300\ud55c \ub2e4\uc6b4\ucf5c\uc774 \uc9c4\ud589 \uc911\uc778 \ub3d9\uc548\uc5d0\ub294 FFM \uc5c5\ucf5c\uc774 \ud5c8\uc6a9\ub418\uc9c0 \uc54a\uc2b5\ub2c8\ub2e4(\uc5c5\ucf5c\uc5d0 \uc801\ud569\ud558\uc9c0 \uc54a\uc740 \uc2a4\ub808\ub4dc \uc0c1\ud0dc)
+# START NON-TRANSLATABLE
+J9NLS_VM_FFM_UPCALL_IN_CRITICAL_DOWNCALL.explanation=An FFM upcall was made from within a critical downcall, which is not supported.
+J9NLS_VM_FFM_UPCALL_IN_CRITICAL_DOWNCALL.system_action=The JVM will terminate.
+J9NLS_VM_FFM_UPCALL_IN_CRITICAL_DOWNCALL.user_response=Do not call upcalls from a critical downcall. Remove the upcall or the critical linker option.
+# END NON-TRANSLATABLE
+
+J9NLS_VM_FFM_UPCALL_THREAD_ATTACH_FAILURE=FFM \uc5c5\ucf5c \uc911 \ub124\uc774\ud2f0\ube0c \uc2a4\ub808\ub4dc \uc5f0\uacb0 \uc2dc \ubcf5\uad6c \ubd88\uac00\ub2a5\ud55c \uc624\ub958\uac00 \ubc1c\uc0dd\ud588\uc2b5\ub2c8\ub2e4. \uc774\uc81c VM \uc774 \uc885\ub8cc\ub429\ub2c8\ub2e4
+# START NON-TRANSLATABLE
+J9NLS_VM_FFM_UPCALL_THREAD_ATTACH_FAILURE.explanation=The JVM could not attach the native thread that invoked an FFM upcall.
+J9NLS_VM_FFM_UPCALL_THREAD_ATTACH_FAILURE.system_action=The JVM will terminate.
+J9NLS_VM_FFM_UPCALL_THREAD_ATTACH_FAILURE.user_response=Check that the system has sufficient resources, such as memory and thread limits, to create a new thread.
+# END NON-TRANSLATABLE
