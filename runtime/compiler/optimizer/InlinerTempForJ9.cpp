@@ -134,11 +134,11 @@ static int32_t getJ9InitialBytecodeSize(TR_ResolvedMethod *feMethod, TR::Resolve
         size >>= 1;
     }
 
-    else if (((TR_ResolvedJ9Method *)feMethod)->isDAAWrapperMethod()) {
+    else if (TR_ResolvedJ9Method::isDAAWrapperMethod(feMethod->getRecognizedMethod())) {
         size = 1;
     }
 
-    else if (((TR_ResolvedJ9Method *)feMethod)->isDAAIntrinsicMethod()) {
+    else if (TR_ResolvedJ9Method::isDAAIntrinsicMethod(feMethod->getRecognizedMethod())) {
         size >>= 3;
     }
 
@@ -325,7 +325,7 @@ bool TR_J9InlinerPolicy::alwaysWorthInlining(TR_ResolvedMethod *calleeMethod, TR
     if (isInlineableJNI(calleeMethod, callNode))
         return true;
 
-    if (((TR_ResolvedJ9Method *)calleeMethod)->isDAAWrapperMethod())
+    if (TR_ResolvedJ9Method::isDAAWrapperMethod(calleeMethod->getRecognizedMethod()))
         return true;
 
     if (isJSR292AlwaysWorthInlining(calleeMethod))
@@ -4492,7 +4492,7 @@ void TR_MultipleCallTargetInliner::weighCallSite(TR_CallStack *callStack, TR_Cal
 
         weight = applyArgumentHeuristics(map, weight, calltarget);
 
-        if (((TR_ResolvedJ9Method *)calltarget->_calleeMethod)->isDAAWrapperMethod()) {
+        if (TR_ResolvedJ9Method::isDAAWrapperMethod(calltarget->_calleeMethod->getRecognizedMethod())) {
             weight = 1;
             heuristicTrace(tracer(), "Setting DAA wrapper methods weights to minimum(%d).", weight);
         }
@@ -5917,9 +5917,8 @@ TR_InlinerFailureReason TR_J9InlinerPolicy::checkIfTargetInlineable(TR_CallTarge
         || rm == TR::java_lang_String_decompressedArrayCopy_CICII || rm == TR::java_lang_Math_max_D
         || rm == TR::java_lang_Math_min_D ||
         // DAA Intrinsic methods will get reduced if intrinsics are on, so don't consider it as a target
-        (((TR_ResolvedJ9Method *)resolvedMethod)->isDAAMarshallingIntrinsicMethod()
-            && !comp->getOption(TR_DisableMarshallingIntrinsics))
-        || (((TR_ResolvedJ9Method *)resolvedMethod)->isDAAPackedDecimalIntrinsicMethod()
+        (TR_ResolvedJ9Method::isDAAMarshallingIntrinsicMethod(rm) && !comp->getOption(TR_DisableMarshallingIntrinsics))
+        || (TR_ResolvedJ9Method::isDAAPackedDecimalIntrinsicMethod(rm)
             && !comp->getOption(TR_DisablePackedDecimalIntrinsics))
         ||
 
