@@ -102,7 +102,6 @@ void J9LinkageUtils::switchToMachineCStack(TR::Node *callNode, TR::CodeGenerator
 
 void J9LinkageUtils::switchToJavaStack(TR::Node *callNode, TR::CodeGenerator *cg)
 {
-    TR_J9VMBase *fej9 = (TR_J9VMBase *)(cg->fe());
     TR::RealRegister *espReal = cg->machine()->getRealRegister(TR::RealRegister::esp);
     TR::Register *vmThreadReg = cg->getMethodMetaDataRegister();
 

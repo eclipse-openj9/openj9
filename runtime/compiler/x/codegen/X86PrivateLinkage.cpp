@@ -370,7 +370,6 @@ static TR::Instruction *initializeLocals(TR::Instruction *cursor, int32_t lowOff
     int32_t pointerSize, TR::RealRegister *framePointer, TR::RealRegister *sourceReg, TR::RealRegister *loopReg,
     TR::CodeGenerator *cg)
 {
-    TR::Compilation *comp = cg->comp();
     int32_t offset = lowOffset;
 
     if (count <= 4) {
@@ -484,9 +483,7 @@ void J9::X86::PrivateLinkage::createPrologue(TR::Instruction *cursor)
 
     TR::ResolvedMethodSymbol *bodySymbol = comp()->getJittedMethodSymbol();
     ListIterator<TR::ParameterSymbol> paramIterator(&(bodySymbol->getParameterList()));
-    TR::ParameterSymbol *paramCursor;
 
-    const TR::RealRegister::RegNum noReg = TR::RealRegister::NoReg;
     const TR::X86LinkageProperties &properties = getProperties();
 
     const uint32_t outgoingArgSize = cg()->getLargestOutgoingArgSize();
@@ -570,7 +567,8 @@ void J9::X86::PrivateLinkage::createPrologue(TR::Instruction *cursor)
         frameIsMedium ? 'M' : '-', localSize, cg()->getFrameSizeInBytes(), peakSize);
 
 #if defined(DEBUG)
-    for (paramCursor = paramIterator.getFirst(); paramCursor != NULL; paramCursor = paramIterator.getNext()) {
+    for (TR::ParameterSymbol *paramCursor = paramIterator.getFirst(); paramCursor != NULL;
+         paramCursor = paramIterator.getNext()) {
         TR::RealRegister::RegNum ai = (TR::RealRegister::RegNum)paramCursor->getAssignedGlobalRegisterIndex();
         debugFrameSlotInfo
             = new (trHeapMemory()) TR_DebugFrameSegmentInfo(comp(), paramCursor->getOffset(), paramCursor->getSize(),
@@ -943,9 +941,6 @@ TR::Register *J9::X86::PrivateLinkage::buildDirectDispatch(TR::Node *callNode, b
 {
     TR::StackMemoryRegion stackMemoryRegion(*comp()->trMemory());
 
-    TR::SymbolReference *methodSymRef = callNode->getSymbolReference();
-    TR::MethodSymbol *methodSymbol = methodSymRef->getSymbol()->castToMethodSymbol();
-
     TR::X86CallSite site(callNode, this);
 
     // Add the int3 instruction if breakOnThrow is set on this user defined exception
@@ -1077,7 +1072,6 @@ TR::X86CallSite::X86CallSite(TR::Node *callNode, TR::Linkage *calleeLinkage)
 
 void TR::X86CallSite::setupVirtualGuardInfo()
 {
-    TR_J9VMBase *fej9 = (TR_J9VMBase *)(fe());
     _virtualGuardKind = TR_NoGuard;
     _devirtualizedMethod = NULL;
     _devirtualizedMethodSymRef = NULL;
@@ -1226,7 +1220,6 @@ void TR::X86CallSite::computeProfiledTargets()
             }
         }
     } else if (getMethodSymbol()->isInterface()) {
-        bool staticPICsExist = false;
         int32_t numStaticPICSlots = 0;
 
         TR_AddressInfo *addressInfo = static_cast<TR_AddressInfo *>(
@@ -1380,7 +1373,6 @@ bool TR::X86CallSite::resolvedVirtualShouldUseVFTCall()
 
 void TR::X86CallSite::stopAddingConditions()
 {
-    TR_J9VMBase *fej9 = (TR_J9VMBase *)(fe());
     if (COPY_PRECONDITIONS_TO_POSTCONDITIONS) {
         TR::RegisterDependencyGroup *preconditions = getPreConditionsUnderConstruction()->getPreConditions();
         TR::RegisterDependencyGroup *postconditions = getPostConditionsUnderConstruction()->getPostConditions();
@@ -1634,7 +1626,6 @@ TR::Register *J9::X86::PrivateLinkage::buildIndirectDispatch(TR::Node *callNode)
     // Construct postconditions
     //
     TR::Node *vftChild = callNode->getFirstChild();
-    TR::Register *vftRegister = vftChild->getRegister();
     TR::Register *returnRegister;
     if (vftChild->getRegister() && (vftChild->getReferenceCount() > 1)) {
         // VFT child survives the call, so we must include it in the postconditions.
@@ -1702,7 +1693,6 @@ void J9::X86::PrivateLinkage::buildDirectCall(TR::SymbolReference *methodSymRef,
         // Find the virtual register for edi
         // TODO: The register used should come from the linkage properties, rather than being hardcoded
         //
-        TR::RealRegister::RegNum ramMethodRegisterIndex = TR::RealRegister::edi;
         TR::Register *ramMethodReg = cg()->allocateRegister();
         site.addPostCondition(ramMethodReg, TR::RealRegister::edi);
 
@@ -1729,7 +1719,6 @@ void J9::X86::PrivateLinkage::buildDirectCall(TR::SymbolReference *methodSymRef,
         // JIT callable natives on 64-bit may not be directly reachable.  In lieu of trampolines and since this
         // is before binary encoding call through a register instead.
         //
-        TR::RealRegister::RegNum nativeRegisterIndex = TR::RealRegister::edi;
         TR::Register *nativeMethodReg = cg()->allocateRegister();
         site.addPostCondition(nativeMethodReg, TR::RealRegister::edi);
 
@@ -1830,7 +1819,7 @@ void J9::X86::PrivateLinkage::buildDirectCall(TR::SymbolReference *methodSymRef,
 void J9::X86::PrivateLinkage::buildInterfaceCall(TR::X86CallSite &site, TR::LabelSymbol *entryLabel,
     TR::LabelSymbol *doneLabel, uint8_t *thunk)
 {
-    TR::Register *vftRegister = site.evaluateVFT();
+    site.evaluateVFT();
 
     // Dynamic PICs populated by the PIC builder.
     // Might be able to simplify this in the presence of value profiling information.
@@ -1841,7 +1830,6 @@ void J9::X86::PrivateLinkage::buildInterfaceCall(TR::X86CallSite &site, TR::Labe
 void J9::X86::PrivateLinkage::buildRevirtualizedCall(TR::X86CallSite &site, TR::LabelSymbol *revirtualizeLabel,
     TR::LabelSymbol *doneLabel)
 {
-    TR_J9VMBase *fej9 = (TR_J9VMBase *)(fe());
     TR::Register *vftRegister
         = site.getCallNode()->getFirstChild()->getRegister(); // may be NULL; we don't need to evaluate it here
     int32_t vftOffset = site.getSymbolReference()->getOffset();
@@ -2204,7 +2192,6 @@ TR::Register *J9::X86::PrivateLinkage::buildCallPostconditions(TR::X86CallSite &
 
 void J9::X86::PrivateLinkage::buildVPIC(TR::X86CallSite &site, TR::LabelSymbol *entryLabel, TR::LabelSymbol *doneLabel)
 {
-    TR_J9VMBase *fej9 = (TR_J9VMBase *)(fe());
     TR_ASSERT(doneLabel, "a doneLabel is required for VPIC dispatches");
 
     if (entryLabel)
@@ -2436,7 +2423,6 @@ static void generateLastITableDispatch(TR::Node *callNode, TR::LabelSymbol *look
 static uint32_t determineNumOfITableIterations(TR::X86CallSite &site, TR_OpaqueClassBlock *declaringClass,
     const uint32_t MAX_ITABLE_ITERATIONS, TR::Compilation *comp)
 {
-    bool trace = comp->getOption(TR_TraceCG);
     const uint32_t MIN_ITABLE_ITERATIONS = 1;
 
     // If CHTable is disabled, or if querying CHTable does not produce a usable

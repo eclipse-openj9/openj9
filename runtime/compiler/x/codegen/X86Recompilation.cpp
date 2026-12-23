@@ -78,8 +78,6 @@ TR_PersistentMethodInfo *TR_X86Recompilation::getExistingMethodInfo(TR_ResolvedM
 
 TR::Instruction *TR_X86Recompilation::generatePrePrologue()
 {
-    TR_J9VMBase *fej9 = (TR_J9VMBase *)(_compilation->fe());
-
     if (!couldBeCompiledAgain())
         return NULL;
 
@@ -93,8 +91,6 @@ TR::Instruction *TR_X86Recompilation::generatePrePrologue()
                                  // linkageinfo
     else
         alignmentMargin += JITTED_BODY_INFO_SIZE + LINKAGE_INFO_SIZE; // jitted body info pointer + linkageinfo
-
-    TR::LabelSymbol *startLabel = NULL;
 
     // Make sure the startPC at least 4-byte aligned.  This is important, since the VM
     // depends on the alignment (it uses the low order bits as tag bits).
@@ -150,7 +146,6 @@ TR::Instruction *TR_X86Recompilation::generatePrePrologue()
 TR::Instruction *TR_X86Recompilation::generatePrologue(TR::Instruction *cursor)
 {
     TR::Machine *machine = cg()->machine();
-    TR::Linkage *linkage = cg()->getLinkage();
     if (couldBeCompiledAgain()) {
         if (!useSampling()) {
             // We're generating the first instruction ourselves.
@@ -158,14 +153,14 @@ TR::Instruction *TR_X86Recompilation::generatePrologue(TR::Instruction *cursor)
             TR::MemoryReference *mRef;
 
             if (cg()->comp()->target().is64Bit()) {
-                TR_ASSERT(linkage->getMinimumFirstInstructionSize() <= 10,
+                TR_ASSERT(cg()->getLinkage()->getMinimumFirstInstructionSize() <= 10,
                     "Can't satisfy first instruction size constraint");
                 TR::RealRegister *scratchReg = machine->getRealRegister(TR::RealRegister::edi);
                 cursor = new (trHeapMemory()) TR::AMD64RegImm64Instruction(cursor, OP::MOV8RegImm64, scratchReg,
                     (uintptr_t)getCounterAddress(), cg());
                 mRef = MRef_Bdisp32(scratchReg, 0, cg());
             } else {
-                TR_ASSERT(linkage->getMinimumFirstInstructionSize() <= 5,
+                TR_ASSERT(cg()->getLinkage()->getMinimumFirstInstructionSize() <= 5,
                     "Can't satisfy first instruction size constraint");
                 mRef = MRef_abs((intptr_t)getCounterAddress(), cg());
             }

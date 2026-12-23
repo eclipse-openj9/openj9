@@ -45,7 +45,6 @@
 
 uint8_t *TR::X86ForceRecompilationSnippet::emitSnippetBody()
 {
-    TR_J9VMBase *fej9 = (TR_J9VMBase *)(cg()->fe());
     uint8_t *buffer = cg()->getBinaryBufferCursor();
     getSnippetLabel()->setCodeLocation(buffer);
 

@@ -177,8 +177,6 @@ int32_t J9::X86::AMD64::JNILinkage::computeMemoryArgSize(TR::Node *callNode, int
 int32_t J9::X86::AMD64::JNILinkage::buildArgs(TR::Node *callNode, TR::RegisterDependencyConditions *deps,
     bool passThread, bool passReceiver)
 {
-    TR::SymbolReference *methodSymRef = callNode->getSymbolReference();
-    TR::MethodSymbol *methodSymbol = methodSymRef->getSymbol()->castToMethodSymbol();
     TR::Machine *machine = cg()->machine();
     TR::RealRegister::RegNum noReg = TR::RealRegister::NoReg;
     TR::RealRegister *espReal = machine->getRealRegister(TR::RealRegister::esp);
@@ -434,7 +432,6 @@ void J9::X86::AMD64::JNILinkage::buildJNICallOutFrame(TR::Node *callNode, TR::La
     TR_ResolvedMethod *resolvedMethod = callSymbol->getResolvedMethod();
     TR::Register *vmThreadReg = cg()->getMethodMetaDataRegister();
     TR::Register *scratchReg = NULL;
-    TR::RealRegister *espReal = machine()->getRealRegister(TR::RealRegister::esp);
 
     TR_J9VMBase *fej9 = (TR_J9VMBase *)(fe());
 
@@ -489,7 +486,6 @@ void J9::X86::AMD64::JNILinkage::buildJNICallOutFrame(TR::Node *callNode, TR::La
 
     // Push the RAM method for the native.
     //
-    auto tempMR = MRef_Bdisp32(espReal, 0, cg());
     uintptr_t methodAddr = (uintptr_t)resolvedMethod->resolvedMethodAddress();
     if (IS_32BIT_SIGNED(methodAddr) && !TR::Compiler->om.nativeAddressesCanChangeSize()) {
         Inst_Imm(OP::PUSHImm4, callNode, methodAddr, cg());
@@ -1324,7 +1320,7 @@ TR::Register *J9::X86::AMD64::JNILinkage::buildDirectJNIDispatch(TR::Node *callN
     // Clean up JNI callout frame.
     //
     if (createJNIFrame) {
-        TR::X86RegImmInstruction *instr = Inst_RegImm(OP::ADDRegImms(), callNode, espReal,
+        Inst_RegImm(OP::ADDRegImms(), callNode, espReal,
             _JNIDispatchInfo.numJNIFrameSlotsPushed * TR::Compiler->om.sizeofReferenceAddress(), cg());
     }
 
