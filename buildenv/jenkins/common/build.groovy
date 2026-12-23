@@ -18,6 +18,7 @@
  * [2] https://openjdk.org/legal/assembly-exception.html
  *
  * SPDX-License-Identifier: EPL-2.0 OR Apache-2.0 OR GPL-2.0-only WITH Classpath-exception-2.0 OR GPL-2.0-only WITH OpenJDK-assembly-exception-1.0
+ * Assisted-by: IBM Bob
  *******************************************************************************/
 import groovy.json.JsonOutput;
 import groovy.json.JsonSlurper;
@@ -67,9 +68,9 @@ def get_sources_with_authentication() {
     }
 }
 
-def get_source_call(gskit_cred="") {
+def get_source_call() {
     withEnv(BUILD_ENV_VARS_LIST) {
-        sh "bash get_source.sh ${EXTRA_GETSOURCE_OPTIONS} ${gskit_cred} ${OPENJ9_REPO_OPTION} ${OPENJ9_BRANCH_OPTION} ${OPENJ9_SHA_OPTION} ${OPENJ9_REFERENCE} ${OMR_REPO_OPTION} ${OMR_BRANCH_OPTION} ${OMR_SHA_OPTION} ${OMR_REFERENCE} ${VENDOR_CODE_REPO_OPTION} ${VENDOR_CODE_BRANCH_OPTION} ${VENDOR_CODE_SHA_OPTION} ${VENDOR_CODE_REFERENCE}"
+        sh "bash get_source.sh ${EXTRA_GETSOURCE_OPTIONS} ${OPENJ9_REPO_OPTION} ${OPENJ9_BRANCH_OPTION} ${OPENJ9_SHA_OPTION} ${OPENJ9_REFERENCE} ${OMR_REPO_OPTION} ${OMR_BRANCH_OPTION} ${OMR_SHA_OPTION} ${OMR_REFERENCE} ${VENDOR_CODE_REPO_OPTION} ${VENDOR_CODE_BRANCH_OPTION} ${VENDOR_CODE_SHA_OPTION} ${VENDOR_CODE_REFERENCE}"
     }
 }
 
@@ -77,7 +78,7 @@ def get_source_call_optional_gskit() {
     if (EXTRA_GETSOURCE_OPTIONS.contains("-gskit-bin") || (EXTRA_CONFIGURE_OPTIONS.contains("-gskit-sdk-bin"))) {
         gskitCredentialID = variableFile.get_user_credentials_id('gskit')
         withCredentials([usernamePassword(credentialsId: "${gskitCredentialID}", passwordVariable: 'GSKIT_PASSWORD', usernameVariable: 'GSKIT_USERNAME')]) {
-            get_source_call("-gskit-credential=\$GSKIT_USERNAME:\$GSKIT_PASSWORD")
+            get_source_call()
         }
     } else {
         get_source_call()
@@ -286,7 +287,11 @@ def checkout_pullrequest(ID, REPO) {
                 def BASEREF = ""
                 def URL = "https://api.github.com/repos/${REPO}/pulls/${ID}"
                 withCredentials([usernamePassword(credentialsId: "${GITHUB_API_CREDENTIALS_ID}", passwordVariable: 'PASS', usernameVariable: 'USER')]) {
-                    JSONFILE = sh returnStdout: true, script: "curl -u ${USER} --pass ${PASS} ${URL}"
+                    // Single-quoted so Groovy does not interpolate the secret into the command line;
+                    // the shell reads $USER/$PASS and hands them to curl on stdin (-K -).
+                    withEnv(["API_URL=${URL}"]) {
+                        JSONFILE = sh returnStdout: true, script: '''printf 'user = "%s:%s"\\n' "$USER" "$PASS" | curl -fsS -K - "$API_URL"'''
+                    }
                 }
                 def slurper = new groovy.json.JsonSlurper()
                 def jsonResultFile = slurper.parseText(JSONFILE)
