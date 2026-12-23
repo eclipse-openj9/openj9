@@ -2603,3 +2603,40 @@ J9NLS_VM_INVALID_DUMP_AGENTS.explanation=One or more -Xdump:system options conta
 J9NLS_VM_INVALID_DUMP_AGENTS.system_action=The JVM will fail to start.
 J9NLS_VM_INVALID_DUMP_AGENTS.user_response=Check and correct the listed -Xdump:system options.
 # END NON-TRANSLATABLE
+
+J9NLS_VM_CANNOT_STORE_NULL_IN_NULL_RESTRICTED_ARRAY=\u65e0\u6cd5\u5c06 null \u503c\u5b58\u50a8\u5230\u9650\u5236\u4e3a null \u7684\u6570\u7ec4\u4e2d
+# START NON-TRANSLATABLE
+J9NLS_VM_CANNOT_STORE_NULL_IN_NULL_RESTRICTED_ARRAY.explanation=This exception is thrown when there is an attempt to store null in a null-restricted array.
+J9NLS_VM_CANNOT_STORE_NULL_IN_NULL_RESTRICTED_ARRAY.system_action=The JVM will throw an ArrayStoreException.
+J9NLS_VM_CANNOT_STORE_NULL_IN_NULL_RESTRICTED_ARRAY.user_response=Correct the application code to avoid storing null in a null-restricted array.
+# END NON-TRANSLATABLE
+
+J9NLS_VM_CANNOT_STORE_NULL_IN_NULL_RESTRICTED_FIELD=\u65e0\u6cd5\u5c06 null \u8d4b\u503c\u7ed9\u9650\u5236\u4e3a null \u7684\u5b57\u6bb5\u201c %2$.*1$s \u201d
+# START NON-TRANSLATABLE
+J9NLS_VM_CANNOT_STORE_NULL_IN_NULL_RESTRICTED_FIELD.sample_input_1=3
+J9NLS_VM_CANNOT_STORE_NULL_IN_NULL_RESTRICTED_FIELD.sample_input_2=Foo
+J9NLS_VM_CANNOT_STORE_NULL_IN_NULL_RESTRICTED_FIELD.explanation=This exception is thrown when there is an attempt to assign null to a null-restricted field.
+J9NLS_VM_CANNOT_STORE_NULL_IN_NULL_RESTRICTED_FIELD.system_action=The JVM will throw a NullPointerException.
+J9NLS_VM_CANNOT_STORE_NULL_IN_NULL_RESTRICTED_FIELD.user_response=Correct the application code to avoid assigning null to a null-restricted field.
+# END NON-TRANSLATABLE
+
+J9NLS_VM_FFM_UPCALL_UNCAUGHT_EXCEPTION=\u65e0\u6cd5\u5904\u7406 FFM \u4e0a\u8c03\u4e2d\u672a\u6355\u83b7\u7684\u5f02\u5e38
+# START NON-TRANSLATABLE
+J9NLS_VM_FFM_UPCALL_UNCAUGHT_EXCEPTION.explanation=An exception escaped a Java upcall and could not be handled by SharedUtils.handleUncaughtException().
+J9NLS_VM_FFM_UPCALL_UNCAUGHT_EXCEPTION.system_action=The JVM will terminate.
+J9NLS_VM_FFM_UPCALL_UNCAUGHT_EXCEPTION.user_response=Check the FFM upcall for uncaught exceptions. Upcalls must not throw.
+# END NON-TRANSLATABLE
+
+J9NLS_VM_FFM_UPCALL_IN_CRITICAL_DOWNCALL=\u5728\u5173\u952e\u4e0b\u8c03\u671f\u95f4\u4e0d\u5141\u8bb8\u8fdb\u884c FFM \u4e0a\u8c03\uff08\u4e0a\u8c03\u7684\u7ebf\u7a0b\u72b6\u6001\u4e0d\u6b63\u786e\uff09
+# START NON-TRANSLATABLE
+J9NLS_VM_FFM_UPCALL_IN_CRITICAL_DOWNCALL.explanation=An FFM upcall was made from within a critical downcall, which is not supported.
+J9NLS_VM_FFM_UPCALL_IN_CRITICAL_DOWNCALL.system_action=The JVM will terminate.
+J9NLS_VM_FFM_UPCALL_IN_CRITICAL_DOWNCALL.user_response=Do not call upcalls from a critical downcall. Remove the upcall or the critical linker option.
+# END NON-TRANSLATABLE
+
+J9NLS_VM_FFM_UPCALL_THREAD_ATTACH_FAILURE=\u5728 FFM \u4e0a\u8c03\u8fc7\u7a0b\u4e2d\uff0c\u8fde\u63a5\u672c\u673a\u7ebf\u7a0b\u65f6\u53d1\u751f\u65e0\u6cd5\u6062\u590d\u7684\u9519\u8bef\u3002 VM \u5373\u5c06\u9000\u51fa
+# START NON-TRANSLATABLE
+J9NLS_VM_FFM_UPCALL_THREAD_ATTACH_FAILURE.explanation=The JVM could not attach the native thread that invoked an FFM upcall.
+J9NLS_VM_FFM_UPCALL_THREAD_ATTACH_FAILURE.system_action=The JVM will terminate.
+J9NLS_VM_FFM_UPCALL_THREAD_ATTACH_FAILURE.user_response=Check that the system has sufficient resources, such as memory and thread limits, to create a new thread.
+# END NON-TRANSLATABLE

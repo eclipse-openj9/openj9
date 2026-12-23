@@ -438,3 +438,43 @@ J9NLS_JIT_CHECKPOINT_RESTORE_AOT_DISABLED_PRE_CHECKPOINT.explanation=The JVM was
 J9NLS_JIT_CHECKPOINT_RESTORE_AOT_DISABLED_PRE_CHECKPOINT.system_action=The compiler will not generate AOT code. AOT code from the shared class cache will not be used.
 J9NLS_JIT_CHECKPOINT_RESTORE_AOT_DISABLED_PRE_CHECKPOINT.user_response=Remove any (pre-checkpoint) option that would have resulted in this behaviour.
 # END NON-TRANSLATABLE
+
+J9NLS_RELOCATABLE_CODE_HEADER_VALUE_TYPES_ENABLED_MISMATCH=\u503c\u578b\u5225\u7684\u7279\u5fb5\u4e0d\u5339\u914d\u3002 \u5ffd\u7565\u5171\u7528\u985e\u5225\u5feb\u53d6\u4e2d\u7684 AOT \u7a0b\u5f0f\u78bc\u3002
+# START NON-TRANSLATABLE
+J9NLS_RELOCATABLE_CODE_HEADER_VALUE_TYPES_ENABLED_MISMATCH.explanation=The JVM is not running with the value types feature in the same state as the one that generated the code in the SCC.
+J9NLS_RELOCATABLE_CODE_HEADER_VALUE_TYPES_ENABLED_MISMATCH.system_action=The compiler will not generate AOT code. AOT code from the shared class cache will not be used.
+J9NLS_RELOCATABLE_CODE_HEADER_VALUE_TYPES_ENABLED_MISMATCH.user_response=Destroy and recreate the AOT code in the shared class cache for the current platform using the -Xshareclasses:reset option.
+J9NLS_RELOCATABLE_CODE_HEADER_VALUE_TYPES_ENABLED_MISMATCH.link=dita:///diag/appendixes/cmdline/cmdline_x.dita#cmdline_x/xshareclasses-reset
+# END NON-TRANSLATABLE
+
+J9NLS_RELOCATABLE_CODE_HEADER_FLATTENABLE_VALUE_TYPES_ENABLED_MISMATCH=\u7a7a\u503c\u53d7\u9650\u578b\u5225\u7684\u7279\u5fb5\u4e0d\u5339\u914d\u3002 \u5ffd\u7565\u5171\u7528\u985e\u5225\u5feb\u53d6\u4e2d\u7684 AOT \u7a0b\u5f0f\u78bc\u3002
+# START NON-TRANSLATABLE
+J9NLS_RELOCATABLE_CODE_HEADER_FLATTENABLE_VALUE_TYPES_ENABLED_MISMATCH.explanation=The JVM is not running with the null-restricted types feature in the same state as the one that generated the code in the SCC.
+J9NLS_RELOCATABLE_CODE_HEADER_FLATTENABLE_VALUE_TYPES_ENABLED_MISMATCH.system_action=The compiler will not generate AOT code. AOT code from the shared class cache will not be used.
+J9NLS_RELOCATABLE_CODE_HEADER_FLATTENABLE_VALUE_TYPES_ENABLED_MISMATCH.user_response=Destroy and recreate the AOT code in the shared class cache for the current platform using the -Xshareclasses:reset option.
+J9NLS_RELOCATABLE_CODE_HEADER_FLATTENABLE_VALUE_TYPES_ENABLED_MISMATCH.link=dita:///diag/appendixes/cmdline/cmdline_x.dita#cmdline_x/xshareclasses-reset
+# END NON-TRANSLATABLE
+
+J9NLS_RELOCATABLE_CODE_HEADER_VALUE_TYPES_FLATTENING_ENABLED_MISMATCH=\u300c\u5c07\u53d7\u7a7a\u503c\u9650\u5236\u7684\u985e\u578b\u6241\u5e73\u5316\u300d\u529f\u80fd\u4e0d\u5339\u914d\u3002 \u5ffd\u7565\u5171\u7528\u985e\u5225\u5feb\u53d6\u4e2d\u7684 AOT \u7a0b\u5f0f\u78bc\u3002
+# START NON-TRANSLATABLE
+J9NLS_RELOCATABLE_CODE_HEADER_VALUE_TYPES_FLATTENING_ENABLED_MISMATCH.explanation=The JVM is not running with the null-restricted types flattening feature in the same state as the one that generated the code in the SCC.
+J9NLS_RELOCATABLE_CODE_HEADER_VALUE_TYPES_FLATTENING_ENABLED_MISMATCH.system_action=The compiler will not generate AOT code. AOT code from the shared class cache will not be used.
+J9NLS_RELOCATABLE_CODE_HEADER_VALUE_TYPES_FLATTENING_ENABLED_MISMATCH.user_response=Destroy and recreate the AOT code in the shared class cache for the current platform using the -Xshareclasses:reset option.
+J9NLS_RELOCATABLE_CODE_HEADER_VALUE_TYPES_FLATTENING_ENABLED_MISMATCH.link=dita:///diag/appendixes/cmdline/cmdline_x.dita#cmdline_x/xshareclasses-reset
+# END NON-TRANSLATABLE
+
+J9NLS_RELOCATABLE_CODE_HEADER_VALUE_TYPES_ARRAY_FLATTENING_ENABLED_MISMATCH=\u5c07\u53d7\u7a7a\u503c\u9650\u5236\u7684\u9663\u5217\u5143\u7d20\u5c55\u5e73\u6703\u5c0e\u81f4\u7279\u5fb5\u4e0d\u5339\u914d\u3002 \u5ffd\u7565\u5171\u7528\u985e\u5225\u5feb\u53d6\u4e2d\u7684 AOT \u7a0b\u5f0f\u78bc\u3002
+# START NON-TRANSLATABLE
+J9NLS_RELOCATABLE_CODE_HEADER_VALUE_TYPES_ARRAY_FLATTENING_ENABLED_MISMATCH.explanation=The JVM is not running with the null-restricted array element flattening feature in the same state as the one that generated the code in the SCC.
+J9NLS_RELOCATABLE_CODE_HEADER_VALUE_TYPES_ARRAY_FLATTENING_ENABLED_MISMATCH.system_action=The compiler will not generate AOT code. AOT code from the shared class cache will not be used.
+J9NLS_RELOCATABLE_CODE_HEADER_VALUE_TYPES_ARRAY_FLATTENING_ENABLED_MISMATCH.user_response=Destroy and recreate the AOT code in the shared class cache for the current platform using the -Xshareclasses:reset option.
+J9NLS_RELOCATABLE_CODE_HEADER_VALUE_TYPES_ARRAY_FLATTENING_ENABLED_MISMATCH.link=dita:///diag/appendixes/cmdline/cmdline_x.dita#cmdline_x/xshareclasses-reset
+# END NON-TRANSLATABLE
+
+J9NLS_RELOCATABLE_CODE_HEADER_VALUE_TYPES_FLATTENING_THRESHOLD_MISMATCH=\u7a7a\u503c\u53d7\u9650\u578b\u5225\u7684\u6241\u5e73\u5316\u95be\u503c\u4e0d\u5339\u914d\u3002 \u5ffd\u7565\u5171\u7528\u985e\u5225\u5feb\u53d6\u4e2d\u7684 AOT \u7a0b\u5f0f\u78bc\u3002
+# START NON-TRANSLATABLE
+J9NLS_RELOCATABLE_CODE_HEADER_VALUE_TYPES_FLATTENING_THRESHOLD_MISMATCH.explanation=The JVM is not running with the same threshold setting for flattening of null-restricted types as the one that generated the code in the SCC.
+J9NLS_RELOCATABLE_CODE_HEADER_VALUE_TYPES_FLATTENING_THRESHOLD_MISMATCH.system_action=The compiler will not generate AOT code. AOT code from the shared class cache will not be used.
+J9NLS_RELOCATABLE_CODE_HEADER_VALUE_TYPES_FLATTENING_THRESHOLD_MISMATCH.user_response=Destroy and recreate the AOT code in the shared class cache for the current platform using the -Xshareclasses:reset option.
+J9NLS_RELOCATABLE_CODE_HEADER_VALUE_TYPES_FLATTENING_THRESHOLD_MISMATCH.link=dita:///diag/appendixes/cmdline/cmdline_x.dita#cmdline_x/xshareclasses-reset
+# END NON-TRANSLATABLE
