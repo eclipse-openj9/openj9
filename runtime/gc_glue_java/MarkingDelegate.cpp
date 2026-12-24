@@ -254,7 +254,17 @@ void
 MM_MarkingDelegate::doStackSlot(MM_EnvironmentBase *env, omrobjectptr_t *slotPtr, void *walkState, const void* stackLocation)
 {
 	if (_markingScheme->isHeapObject(*slotPtr) && !_extensions->heap->objectIsInGap(*slotPtr)) {
-		Assert_MM_validStackSlot(MM_StackSlotValidator(0, *slotPtr, stackLocation, walkState).validate(env));
+		/* During a concurrent scavenge back-out, stack slots of unmounted or pending-to-mount
+		 * continuations may still hold forwarded pointers: MM_ScavengerBackOutScanner::backoutContinuationObjects()
+		 * skips continuation stack fixup for ConcurrentScavenge and defers it to marking, where
+		 * doSlot() performs the actual fixup via fixupForwardedSlot(). Validation must therefore
+		 * tolerate forwarded values in that window, consistent with MM_ScavengerDelegate::doStackSlot().
+		 */
+		UDATA validatorFlags = 0;
+		if (_extensions->isConcurrentScavengerEnabled() && _extensions->isScavengerBackOutFlagRaised()) {
+			validatorFlags = MM_StackSlotValidator::COULD_BE_FORWARDED;
+		}
+		Assert_MM_validStackSlot(MM_StackSlotValidator(validatorFlags, *slotPtr, stackLocation, walkState).validate(env));
 		doSlot(env, slotPtr);
 	} else if (NULL != *slotPtr) {
 		/* stack object - just validate */
