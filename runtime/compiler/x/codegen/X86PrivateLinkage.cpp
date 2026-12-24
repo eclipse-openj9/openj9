@@ -1060,6 +1060,9 @@ TR::X86CallSite::X86CallSite(TR::Node *callNode, TR::Linkage *calleeLinkage)
     uint32_t numPostconditions = calleeLinkage->getProperties().getNumberOfVolatileGPRegisters()
         + calleeLinkage->getProperties().getNumberOfVolatileXMMRegisters() + 3; // return reg + VM Thread + scratch
 
+    if (cg()->supportsOpMaskRegisters())
+        numPostconditions += TR::RealRegister::k7 - TR::RealRegister::k1 + 1; // k1-k7 kills
+
     _preConditionsUnderConstruction = RegDeps(numPreconditions, 0, cg());
     _postConditionsUnderConstruction = RegDeps((COPY_PRECONDITIONS_TO_POSTCONDITIONS ? numPreconditions : 0),
         numPostconditions + (COPY_PRECONDITIONS_TO_POSTCONDITIONS ? numPreconditions : 0), cg());
@@ -2167,6 +2170,18 @@ TR::Register *J9::X86::PrivateLinkage::buildCallPostconditions(TR::X86CallSite &
                     cg()->stopUsingRegister(dummy);
                 }
             }
+        }
+    }
+
+    // Kill k1-k7 so a live mask is saved around the call. The callee may clobber them: compiled methods use them, and
+    // helpers marked as preserving all registers only preserve GPRs and XMMs. k0 is never allocated.
+    if (cg()->supportsOpMaskRegisters()) {
+        for (TR::RealRegister::RegNum regIndex = TR::RealRegister::k1; regIndex <= TR::RealRegister::k7;
+             regIndex = (TR::RealRegister::RegNum)(regIndex + 1)) {
+            TR::Register *dummy = cg()->allocateRegister(TR_VMR);
+            dummy->setPlaceholderReg();
+            dependencies->addPostCondition(dummy, regIndex, cg());
+            cg()->stopUsingRegister(dummy);
         }
     }
 

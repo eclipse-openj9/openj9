@@ -72,13 +72,26 @@ public:
     // Build the dependencies for each virtual-real register pair
     TR::RegisterDependencyConditions *BuildRegisterDependencyConditions()
     {
+        bool killOpMasks = _cg->supportsOpMaskRegisters();
+        uint32_t numOpMasks = killOpMasks ? (TR::RealRegister::k7 - TR::RealRegister::k1 + 1) : 0;
         TR::RegisterDependencyConditions *deps = RegDeps(NumberOfRegistersInUse() + 1, // For VMThread
-            NumberOfRegistersInUse() + 1, // For VMThread
+            NumberOfRegistersInUse() + 1 + numOpMasks, // For VMThread and opmask kills
             _cg);
         for (uint8_t i = (uint8_t)TR::RealRegister::NoReg; i < (uint8_t)TR::RealRegister::NumRegisters; i++) {
             if (_Registers[i] != NULL) {
                 deps->addPreCondition(_Registers[i], (TR::RealRegister::RegNum)i, _cg);
                 deps->addPostCondition(_Registers[i], (TR::RealRegister::RegNum)i, _cg);
+            }
+        }
+        // C helpers, and the C library code they call (e.g. glibc's AVX-512 memset), do not preserve opmask registers.
+        // Kill k1-k7 so a live mask is saved around the call. k0 is never allocated.
+        if (killOpMasks) {
+            for (TR::RealRegister::RegNum k = TR::RealRegister::k1; k <= TR::RealRegister::k7;
+                 k = (TR::RealRegister::RegNum)(k + 1)) {
+                TR::Register *dummy = _cg->allocateRegister(TR_VMR);
+                dummy->setPlaceholderReg();
+                deps->addPostCondition(dummy, k, _cg);
+                _cg->stopUsingRegister(dummy);
             }
         }
         TR::Register *vmThread = _cg->getVMThreadRegister();
