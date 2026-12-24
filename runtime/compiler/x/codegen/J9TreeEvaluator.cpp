@@ -512,7 +512,6 @@ TR::Register *J9::X86::TreeEvaluator::fpConvertToLong(TR::Node *node, TR::Symbol
         TR::Register *doubleReg = cg->evaluate(child);
         TR::Register *lowReg = cg->allocateRegister(TR_GPR);
         TR::Register *highReg = cg->allocateRegister(TR_GPR);
-        TR::RealRegister *espReal = cg->machine()->getRealRegister(TR::RealRegister::esp);
 
         deps = RegDeps((uint8_t)0, 3, cg);
         deps->addPostCondition(lowReg, TR::RealRegister::NoReg, cg);
@@ -858,7 +857,6 @@ static void generateCommonLockNurseryCodes(TR::Node *node, TR::CodeGenerator *cg
         Inst_RegImm(OP::SARRegImm1(comp->target().is64Bit()), node, lookupOffsetReg,
             trailingZeroes(TR::Compiler->om.getObjectAlignmentInBytes()), cg);
 
-        J9JavaVM *jvm = fej9->getJ9JITConfig()->javaVM;
         Inst_RegImm(OP::ANDRegImms(), node, lookupOffsetReg, J9VMTHREAD_OBJECT_MONITOR_CACHE_SIZE - 1, cg);
         Inst_RegImm(OP::SHLRegImm1(), node, lookupOffsetReg, trailingZeroes(TR::Compiler->om.sizeofReferenceField()),
             cg);
@@ -1065,7 +1063,6 @@ TR::Register *J9::X86::AMD64::TreeEvaluator::conditionalHelperEvaluator(TR::Node
         // flow region.
         // TODO:AMD64: This would be a useful general facility to have.
         //
-        TR::Machine *machine = cg->machine();
         TR::RegisterDependencyConditions *postConditions = new (cg->trHeapMemory())
             TR::RegisterDependencyConditions((uint8_t)0, TR::RealRegister::NumRegisters, cg->trMemory());
         if (thisReg)
@@ -1264,12 +1261,11 @@ TR::Register *J9::X86::TreeEvaluator::asynccheckEvaluator(TR::Node *node, TR::Co
         if ((secondChild->getRegister() != NULL)
             || (comp->target().is64Bit() && !IS_32BIT_SIGNED(secondChild->getLongInt()))) {
             TR::Register *valueReg = cg->evaluate(secondChild);
-            TR::X86CheckAsyncMessagesMemRegInstruction *ins
-                = Inst_CheckAsyncMessages(node, OP::CMPMemReg(), mr, valueReg, cg);
+            Inst_CheckAsyncMessages(node, OP::CMPMemReg(), mr, valueReg, cg);
         } else {
             int32_t value = secondChild->getInt();
             OP::Mnemonic op = (value < 127 && value >= -128) ? OP::CMPMemImms() : OP::CMPMemImm4();
-            TR::X86CheckAsyncMessagesMemImmInstruction *ins = Inst_CheckAsyncMessages(node, op, mr, value, cg);
+            Inst_CheckAsyncMessages(node, op, mr, value, cg);
         }
 
         mr->decNodeReferenceCounts(cg);
@@ -2776,7 +2772,7 @@ TR::Register *J9::X86::TreeEvaluator::DIVCHKEvaluator(TR::Node *node, TR::CodeGe
     }
 
     if (platformNeedsExplicitCheck && operationNeedsCheck) {
-        TR::Register *dividendReg = cg->evaluate(divisionNode->getFirstChild());
+        cg->evaluate(divisionNode->getFirstChild());
         TR::Register *divisorReg = cg->evaluate(divisionNode->getSecondChild());
 
         TR::LabelSymbol *startLabel = generateLabelSymbol(cg);
@@ -3104,7 +3100,6 @@ TR::Register *J9::X86::TreeEvaluator::BNDCHKEvaluator(TR::Node *node, TR::CodeGe
     //
     TR::LabelSymbol *boundCheckFailureLabel = generateLabelSymbol(cg);
     TR::Instruction *instr;
-    TR::Compilation *comp = cg->comp();
 
     bool skippedComparison = false;
     bool jumpOnOppositeCondition = false;
@@ -3753,7 +3748,7 @@ TR::Register *J9::X86::TreeEvaluator::BNDCHKwithSpineCHKEvaluator(TR::Node *node
 
     TR::LabelSymbol *mergeLabel = generateLabelSymbol(cg);
     mergeLabel->setInternalControlFlowMerge();
-    TR::X86LabelInstruction *restartInstr = Inst_Label(OP::label, node, mergeLabel, deps, cg);
+    Inst_Label(OP::label, node, mergeLabel, deps, cg);
 
     TR_OutlinedInstructions *arrayletOI
         = generateArrayletReference(node, loadOrStoreChild, checkInstr, boundCheckFailureLabel, mergeLabel,
@@ -4515,8 +4510,6 @@ static void inlineCheckCastOrInstanceOfFinalArrayCastClass(TR::Node *node, TR_Op
 
     J9Class *castClassLeafJ9Class = (J9Class *)cg->fe()->getLeafComponentClassFromArrayClass(clazz);
     SVM_ASSERT_NONFATAL(castClassLeafJ9Class, "Could not find j9leaf class from array class, %p", clazz);
-
-    TR_OpaqueClassBlock *castClassLeafClass = TR::Compiler->cls.convertClassPtrToClassOffset(castClassLeafJ9Class);
 
     static char *breakOnInlineFinalArrayCastClass = feGetEnv("TR_BreakOnInlineFinalArrayCastClass");
     if (breakOnInlineFinalArrayCastClass)
@@ -6002,7 +5995,6 @@ TR::Register *J9::X86::TreeEvaluator::VMmonentEvaluator(TR::Node *node, TR::Code
     }
 
     if (lwOffset > 0 && comp->getOption(TR_ReservingLocks)) {
-        bool dummy = false;
         TR::TreeEvaluator::evaluateLockForReservation(node, &reservingLock, &normalLockPreservingReservation, cg);
         TR::TreeEvaluator::isPrimitiveMonitor(node, cg);
 
@@ -7351,7 +7343,6 @@ static void genInitObjectHeader(TR::Node *node, TR_OpaqueClassBlock *clazz, TR::
     }
 
     // For RealTime Code Only.
-    int32_t orFlags = 0;
     int32_t orFlagsClass = 0;
 
     if (!clzReg) {
@@ -7388,6 +7379,7 @@ static void genInitObjectHeader(TR::Node *node, TR_OpaqueClassBlock *clazz, TR::
 
 #ifndef J9VM_INTERP_FLAGS_IN_CLASS_SLOT
     // Enable macro once GC-Helper is fixed
+    int32_t orFlags = 0;
     J9ROMClass *romClass = TR::Compiler->cls.romClassOf(clazz);
     if (romClass) {
         orFlags |= romClass->instanceShape;
@@ -9061,7 +9053,6 @@ void J9::X86::TreeEvaluator::VMarrayStoreCHKEvaluator(TR::Node *node, TR::Node *
 //
 TR::Register *J9::X86::TreeEvaluator::VMarrayCheckEvaluator(TR::Node *node, TR::CodeGenerator *cg)
 {
-    TR_J9VMBase *fej9 = (TR_J9VMBase *)(cg->fe());
     bool use64BitClasses = cg->comp()->target().is64Bit() && !TR::Compiler->om.generateCompressedObjectHeaders();
 
     TR::Node *object1 = node->getFirstChild();
@@ -10148,7 +10139,6 @@ TR::Register *J9::X86::TreeEvaluator::vectorizedHashCodeHelper(TR::Node *node, T
 
     TR_ASSERT_FATAL(shift >= 0 && shift <= 2, "Unsupported datatype for vectorized hashcode");
 
-    TR::Compilation *comp = cg->comp();
     TR::VectorLength vl = cg->getMaxPreferredVectorLength();
     TR::Node *addressNode = node->getChild(0);
 
@@ -10615,7 +10605,6 @@ static TR::Register *inlineIntrinsicStringIndexOfString(TR::Node *node, TR::Code
     TR::LabelSymbol *byteLoopLabel = generateLabelSymbol(cg);
     TR::LabelSymbol *unmatchedLabel = generateLabelSymbol(cg);
     TR::LabelSymbol *notFoundLabel = generateLabelSymbol(cg);
-    TR::LabelSymbol *foundLabel = generateLabelSymbol(cg);
     TR::LabelSymbol *doneLabel = generateLabelSymbol(cg);
 
     startLabel->setStartInternalControlFlow();
@@ -10916,7 +10905,6 @@ static bool inlineCompareAndSwapNative(TR::Node *node, int8_t size, bool isObjec
     TR::Node *oldValueChild = node->getChild(3);
     TR::Node *newValueChild = node->getChild(4);
     TR::Compilation *comp = cg->comp();
-    TR_J9VMBase *fej9 = (TR_J9VMBase *)(comp->fe());
 
     OP::Mnemonic op;
 
@@ -12117,10 +12105,8 @@ void J9::X86::TreeEvaluator::VMwrtbarWithoutStoreEvaluator(TR::Node *node,
     // Phase 2: Generate the appropriate code.
     //
     TR::Register *owningObjectReg;
-    TR::Register *tempReg = NULL;
 
 #if defined(J9VM_GC_SPARSE_HEAP_ALLOCATION)
-    bool stopUsingCopyBaseReg;
     if (gcMode == gc_modron_wrtbar_cardmark_incremental && TR::Compiler->om.isOffHeapAllocationEnabled()
         && destOwningObject->isDataAddrPointer())
         owningObjectReg = cg->evaluate(destOwningObject->getFirstChild());
@@ -12139,11 +12125,6 @@ void J9::X86::TreeEvaluator::VMwrtbarWithoutStoreEvaluator(TR::Node *node,
         Inst(OP::INT3, node, cg);
     }
 
-    TR::MemoryReference *fragmentParentMR = MRef_Bdisp32(cg->getVMThreadRegister(),
-        fej9->thisThreadRememberedSetFragmentOffset() + fej9->getFragmentParentOffset(), cg);
-    TR::MemoryReference *localFragmentIndexMR = MRef_Bdisp32(cg->getVMThreadRegister(),
-        fej9->thisThreadRememberedSetFragmentOffset() + fej9->getLocalFragmentOffset(), cg);
-    TR_OutlinedInstructions *inlineCardMarkPath = NULL;
     if (doInlineCardMarkingWithoutOldSpaceCheck && doCheckConcurrentMarkActive) {
         TR::MemoryReference *vmThreadPrivateFlagsMR
             = MRef_Bdisp32(cg->getVMThreadRegister(), offsetof(J9VMThread, privateFlags), cg);
@@ -12357,8 +12338,6 @@ void J9::X86::TreeEvaluator::VMwrtbarWithoutStoreEvaluator(TR::Node *node,
             //
             if (!comp->getOption(TR_DisableWriteBarriersRangeCheck) && (node->getOpCodeValue() == TR::awrtbari)
                 && doInternalControlFlow) {
-                bool is64Bit = comp->target().is64Bit(); // On compressed refs, owningObjectReg is already uncompressed,
-                                                         // and the vmthread fields are 64 bits
                 labelAfterBranchToSnippet = generateLabelSymbol(cg);
                 // AOT support to be implemented in another PR
                 if (!comp->getOptions()->isVariableHeapSizeForBarrierRange0() && !comp->compileRelocatableCode()
@@ -12437,8 +12416,6 @@ void J9::X86::TreeEvaluator::VMwrtbarWithoutStoreEvaluator(TR::Node *node,
                 "At most one of skipSnippetIfSrcNotOld and skipSnippetIfDestOld can be true");
             TR_ASSERT(skipSnippetIfDestOld || (srcReg != NULL), "Expected to have a source register for wrtbari");
 
-            bool is64Bit = comp->target().is64Bit(); // On compressed refs, owningObjectReg is already uncompressed, and
-                                                     // the vmthread fields are 64 bits
             bool checkDest = skipSnippetIfDestOld; // Otherwise, check the src value
             bool skipSnippetIfOld
                 = skipSnippetIfDestOld; // Otherwise, skip if the checked value (source or destination) is not old
@@ -12552,7 +12529,6 @@ void J9::X86::TreeEvaluator::VMwrtbarWithStoreEvaluator(TR::Node *node, TR::Memo
     TR::Register *owningObjectRegister = cg->evaluate(destOwningObject);
     TR::Register *sourceRegister = cg->evaluate(sourceObject);
 
-    auto gcMode = TR::Compiler->om.writeBarrierType();
     bool isRealTimeGC = (comp->getOptions()->realTimeGC()) ? true : false;
 
     bool usingCompressedPointers = false;
@@ -12682,7 +12658,6 @@ void J9::X86::TreeEvaluator::VMwrtbarWithStoreEvaluator(TR::Node *node, TR::Memo
 
 void J9::X86::TreeEvaluator::generateVFTMaskInstruction(TR::Node *node, TR::Register *reg, TR::CodeGenerator *cg)
 {
-    TR_J9VMBase *fej9 = (TR_J9VMBase *)(cg->fe());
     uintptr_t mask = TR::Compiler->om.maskOfObjectVftField();
     bool is64Bit = cg->comp()->target().is64Bit(); // even with compressed object headers, a 64-bit mask operation is
                                                    // safe, though it may waste 1 byte because of the rex prefix
@@ -12757,8 +12732,6 @@ TR::Register *J9::X86::TreeEvaluator::tstartEvaluator(TR::Node *node, TR::CodeGe
     endLabel->setEndInternalControlFlow();
 
     TR::LabelSymbol *gotoTransientFailure = TR::LabelSymbol::create(cg->trHeapMemory(), cg);
-    TR::LabelSymbol *gotoPersistentFailure = TR::LabelSymbol::create(cg->trHeapMemory(), cg);
-    TR::LabelSymbol *gotoFallThrough = TR::LabelSymbol::create(cg->trHeapMemory(), cg);
     TR::LabelSymbol *transientFailureLabel = transientFailureNode->getBranchDestination()->getNode()->getLabel();
     TR::LabelSymbol *persistentFailureLabel = persistentFailureNode->getBranchDestination()->getNode()->getLabel();
     TR::LabelSymbol *fallBackPathLabel = TR::LabelSymbol::create(cg->trHeapMemory(), cg);
@@ -12767,7 +12740,6 @@ TR::Register *J9::X86::TreeEvaluator::tstartEvaluator(TR::Node *node, TR::CodeGe
     TR::Register *objReg = cg->evaluate(objNode);
     TR::Register *accReg = cg->allocateRegister();
     TR::Register *monReg = cg->allocateRegister();
-    TR::RegisterDependencyConditions *fallBackConditions = RegDeps((uint8_t)0, 2, cg);
     TR::RegisterDependencyConditions *endLabelConditions;
     TR::RegisterDependencyConditions *fallThroughConditions = NULL;
     TR::RegisterDependencyConditions *persistentConditions = NULL;
@@ -12919,7 +12891,6 @@ TR::Register *J9::X86::TreeEvaluator::tabortEvaluator(TR::Node *node, TR::CodeGe
 
 TR::Register *J9::X86::TreeEvaluator::directCallEvaluator(TR::Node *node, TR::CodeGenerator *cg)
 {
-    static bool useJapaneseCompression = (feGetEnv("TR_JapaneseComp") != NULL);
     TR::Compilation *comp = cg->comp();
     TR::SymbolReference *symRef = node->getSymbolReference();
 
@@ -12942,7 +12913,9 @@ TR::Register *J9::X86::TreeEvaluator::directCallEvaluator(TR::Node *node, TR::Co
         }
     }
 
+#if JAVA_SPEC_VERSION < 25
     static const bool disableStringIntrinsicBoundChk = (feGetEnv("TR_DisableStringIntrinsicBoundChk") != NULL);
+#endif /* JAVA_SPEC_VERSION < 25 */
 
     switch (symbol->getMandatoryRecognizedMethod()) {
         case TR::java_lang_StringLatin1_indexOfChar:
@@ -13963,7 +13936,6 @@ void generateReportFieldAccessOutlinedInstructions(TR::Node *node, TR::LabelSymb
 {
     bool is64Bit = cg->comp()->target().is64Bit();
     bool isInstanceField = node->getSymbolReference()->getSymbol()->getKind() != TR::Symbol::IsStatic;
-    J9Method *owningMethod = (J9Method *)node->getOwningMethod();
 
     TR_RuntimeHelper helperIndex = isWrite
         ? (isInstanceField ? TR_jitReportInstanceFieldWrite : TR_jitReportStaticFieldWrite)

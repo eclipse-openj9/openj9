@@ -394,8 +394,6 @@ uint8_t *TR::X86PicDataSnippet::emitSnippetBody()
 
 void TR_Debug::print(OMR::Logger *log, TR::X86PicDataSnippet *snippet)
 {
-    TR_J9VMBase *fej9 = (TR_J9VMBase *)(_cg->fe());
-
     uint8_t *bufferPos = snippet->getSnippetLabel()->getCodeLocation();
 
     // Account for VPic data appearing before the actual entry label.

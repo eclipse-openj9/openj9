@@ -100,8 +100,6 @@ void TR_Debug::print(OMR::Logger *log, TR::X86CheckFailureSnippet *snippet)
 
 uint8_t *TR::X86CheckFailureSnippet::emitCheckFailureSnippetBody(uint8_t *buffer)
 {
-    TR_J9VMBase *fej9 = (TR_J9VMBase *)(cg()->fe());
-
     // add int3 instruction if breakOnThrow is set on NPE or AIOB
     if (_breakOnThrowType) {
         switch (getDestination()->getReferenceNumber()) {
@@ -191,7 +189,6 @@ uint8_t *TR::X86BoundCheckWithSpineCheckSnippet::emitSnippetBody()
 void TR_Debug::print(OMR::Logger *log, TR::X86BoundCheckWithSpineCheckSnippet *snippet)
 {
     TR::SymbolReference *symRef = snippet->getDestination();
-    TR::MethodSymbol *sym = symRef->getSymbol()->castToMethodSymbol();
 
     uint8_t *bufferPos = snippet->getSnippetLabel()->getCodeLocation();
     printSnippetLabel(log, snippet, bufferPos);
@@ -214,7 +211,6 @@ uint8_t *TR::X86SpineCheckSnippet::emitSnippetBody()
 void TR_Debug::print(OMR::Logger *log, TR::X86SpineCheckSnippet *snippet)
 {
     TR::SymbolReference *symRef = snippet->getDestination();
-    TR::MethodSymbol *sym = symRef->getSymbol()->castToMethodSymbol();
 
     uint8_t *bufferPos = snippet->getSnippetLabel()->getCodeLocation();
     printSnippetLabel(log, snippet, bufferPos);
@@ -238,7 +234,6 @@ enum {
 
 uint8_t *TR::X86CheckFailureSnippetWithResolve::emitSnippetBody()
 {
-    TR_J9VMBase *fej9 = (TR_J9VMBase *)(cg()->fe());
     uint8_t *buffer = cg()->getBinaryBufferCursor();
     getSnippetLabel()->setCodeLocation(buffer);
 
@@ -347,7 +342,6 @@ void TR_Debug::print(OMR::Logger *log, TR::X86CheckFailureSnippetWithResolve *sn
     log->printc(')');
 
     TR::SymbolReference *methodSymRef = snippet->getNode()->getSymbolReference();
-    TR::MethodSymbol *methodSymbol = methodSymRef->getSymbol()->castToMethodSymbol();
     int32_t cpIndexValue = ((TR::X86CheckFailureSnippetWithResolve *)snippet)->getDataSymbolReference()->getCPIndex();
     int32_t size = 5;
 

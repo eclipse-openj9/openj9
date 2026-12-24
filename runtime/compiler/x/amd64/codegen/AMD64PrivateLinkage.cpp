@@ -290,8 +290,6 @@ uint8_t *J9::X86::AMD64::PrivateLinkage::flushArguments(TR::Node *callNode, uint
     int32_t *sizeOfFlushArea, bool isReturnAddressOnStack, bool isLoad)
 {
     // TODO:AMD64: Share code with the other flushArguments
-    TR::MethodSymbol *methodSymbol = callNode->getSymbol()->castToMethodSymbol();
-
     int32_t numGPArgs = 0;
     int32_t numFPArgs = 0;
     int32_t offset = argAreaSize(callNode);
@@ -418,7 +416,6 @@ TR::Instruction *J9::X86::AMD64::PrivateLinkage::flushArguments(TR::Instruction 
     int32_t numGPArgs = 0;
     int32_t numFPArgs = 0;
     int32_t offset = argAreaSize(methodSymbol);
-    bool needFlush = false;
 
     const uint8_t slotSize = DOUBLE_SIZED_ARGS ? 8 : 4;
 
@@ -426,7 +423,6 @@ TR::Instruction *J9::X86::AMD64::PrivateLinkage::flushArguments(TR::Instruction 
     if (isReturnAddressOnStack)
         offset += sizeof(intptr_t);
 
-    TR::RealRegister::RegNum reg;
     TR::Register *espReg = cg()->allocateRegister();
 
     ListIterator<TR::ParameterSymbol> parameterIterator(&methodSymbol->getParameterList());
@@ -653,9 +649,7 @@ TR::Instruction *J9::X86::AMD64::PrivateLinkage::savePreservedRegisters(TR::Inst
         preservedRegStoreBytesSaved -= 4; // There's an extra mov rsp
 
     for (int32_t pindex = _properties.getMaxRegistersPreservedInPrologue() - 1; pindex >= 0; pindex--) {
-        TR::RealRegister *scratch = machine()->getRealRegister(getProperties().getIntegerScratchRegister(0));
         TR::RealRegister::RegNum idx = _properties.getPreservedRegister((uint32_t)pindex);
-        TR::RealRegister::RegNum r8 = TR::RealRegister::r8;
         TR::RealRegister *reg = machine()->getRealRegister(idx);
         if (reg->getHasBeenAssignedInMethod() && (reg->getState() != TR::RealRegister::Locked)) {
             cursor = Inst_MemReg(cursor, TR::Linkage::movOpcodes(MemReg, fullRegisterMovType(reg)),
@@ -674,7 +668,6 @@ TR::Instruction *J9::X86::AMD64::PrivateLinkage::restorePreservedRegisters(TR::I
 {
     TR::ResolvedMethodSymbol *bodySymbol = comp()->getJittedMethodSymbol();
     const int32_t localSize = _properties.getOffsetToFirstLocal() - bodySymbol->getLocalMappingCursor();
-    const int32_t pointerSize = _properties.getPointerSize();
 
     int32_t pindex;
     int32_t offsetCursor = -localSize - _properties.getPointerSize();
@@ -1078,21 +1071,9 @@ TR::Instruction *J9::X86::AMD64::PrivateLinkage::buildPICSlot(TR::X86PICSlot pic
     return firstInstruction;
 }
 
-static TR_AtomicRegion amd64IPicAtomicRegions[] = {
-    { 0x02, 8 }, // Class test immediate 1
-    { 0x1a, 8 }, // Class test immediate 2
-    { 0x3b, 4 }, // IPICInit call displacement
-    {    0, 0 }  // (null terminator)
-
-    // Some other important regions
-    //{ 0x10, 4 }, // Call displacement 1  (no race here)
-    //{ 0x28, 4 }, // Call displacement 2  (no race here)
-};
-
 void J9::X86::AMD64::PrivateLinkage::buildIPIC(TR::X86CallSite &site, TR::LabelSymbol *entryLabel,
     TR::LabelSymbol *doneLabel, uint8_t *thunk)
 {
-    TR_J9VMBase *fej9 = (TR_J9VMBase *)(cg()->fe());
     int32_t numIPICs = 0;
 
     TR_ASSERT(doneLabel, "a doneLabel is required for PIC dispatches");
