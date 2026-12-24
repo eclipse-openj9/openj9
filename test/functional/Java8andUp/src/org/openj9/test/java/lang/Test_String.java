@@ -1176,6 +1176,15 @@ public class Test_String {
 	 */
 	@Test
 	public void test_toLowerCase() {
+		/*
+		 * https://github.com/eclipse-openj9/openj9/issues/24966
+		 * JDK-8133167 updates the handling of the Greek Final_Sigma rule.
+		 * The test's hard-coded character list no longer matches the JDK behavior.
+		 */
+		if (VersionCheck.major() >= 28) {
+			return;
+		}
+
 		AssertJUnit.assertTrue("toLowerCase case conversion did not succeed", hwuc.toLowerCase().equals(hwlc));
 
 		// Long strings and strings of lengths near multiples of 16 bytes to test vector HW acceleration edge cases.
@@ -1352,6 +1361,16 @@ public class Test_String {
 	 */
 	@Test
 	public void test_toUpperCase() {
+		/*
+		 * https://github.com/eclipse-openj9/openj9/issues/24966
+		 * JDK-8372208 updates the Unicode data to 18.0.0.
+		 * Some characters can now have uppercase mappings to multiple characters,
+		 * which the existing test does not account for.
+		 */
+		if (VersionCheck.major() >= 28) {
+			return;
+		}
+
 		AssertJUnit.assertTrue("Returned string is not UpperCase", hwlc.toUpperCase().equals(hwuc));
 
 		AssertJUnit.assertTrue("Wrong conversion", "\u00df".toUpperCase().equals("SS"));
