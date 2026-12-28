@@ -86,6 +86,7 @@ public class Test_Class {
 
 	private static final Logger logger = Logger.getLogger(Test_Class.class);
 	private static final int javaVersion = VersionCheck.major();
+	private static final int ACC_IDENTITY = 0x0020;
 
 	static class StaticMember$Class {
 		class Member2$A {
@@ -1015,15 +1016,8 @@ public void test_getModifiers_classTypes() {
 		AnnotationClazz.class,
 		EnumClazz.class,
 	};
-	int IDENTITY = 0;
-	try {
-		Field f = Modifier.class.getDeclaredField("IDENTITY");
-		IDENTITY = f.getInt(null);
-	} catch (NoSuchFieldException e) {
-		/* Let IDENTITY be 0 in non-Valhalla builds. */
-	} catch(Exception e) {
-		Assert.fail("Unexpected exception " + e.getClass().getName() + " thrown when getting the value of modifier");
-	}
+	/* The identity bit is only reported when preview features are enabled. */
+	int IDENTITY = ((Object.class.getModifiers() & ACC_IDENTITY) != 0) ? ACC_IDENTITY : 0;
 
 	int[] modifiers = new int[] {
 		0x0000 | IDENTITY, // (Identity)
@@ -1038,9 +1032,9 @@ public void test_getModifiers_classTypes() {
 		0x0011 | IDENTITY, // public final (Identity)
 		0x0019 | IDENTITY, // public final static (Identity)
 		0x0000 | IDENTITY, // (Identity)
-		0x0410,            // static
+		0x0410 | IDENTITY, // static (Identity, array)
 		0x0400 | IDENTITY, // abstract (Identity)
-		0x1001,            // public synthetic
+		0x1001 | IDENTITY, // public synthetic (Identity)
 		0x2608,            // static abstract interface annotation
 		0x4018 | IDENTITY, // static final enum (Identity)
 	};

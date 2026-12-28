@@ -30,10 +30,17 @@ import java.lang.ref.ReferenceQueue;
 @Test(groups = { "level.sanity" })
 public class Test_PhantomReference {
 
-	static Boolean bool;
+	/* A class with identity is used as the referent. */
+	private static class LocalRefClass {
+		LocalRefClass() {
+			super();
+		}
+	}
+
+	static LocalRefClass obj;
 
 	protected void doneSuite() {
-		bool = null;
+		obj = null;
 	}
 
 	/**
@@ -42,8 +49,8 @@ public class Test_PhantomReference {
 	@Test
 	public void test_get() {
 		ReferenceQueue rq = new ReferenceQueue();
-		bool = Boolean.valueOf(false);
-		PhantomReference pr = new PhantomReference(bool, rq);
+		obj = new LocalRefClass();
+		PhantomReference pr = new PhantomReference(obj, rq);
 		AssertJUnit.assertTrue("Same object returned.", pr.get() == null);
 	}
 
@@ -53,21 +60,21 @@ public class Test_PhantomReference {
 	@Test
 	public void test_Constructor() {
 		ReferenceQueue rq = new ReferenceQueue();
-		bool = Boolean.valueOf(true);
+		obj = new LocalRefClass();
 		try {
-			PhantomReference pr = new PhantomReference(bool, rq);
+			PhantomReference pr = new PhantomReference(obj, rq);
 			// Allow the finalizer to run to potentially enqueue
 			Thread.sleep(1000);
 			AssertJUnit.assertTrue("Initialization failed.", !pr.isEnqueued());
 		} catch (Exception e) {
 			AssertJUnit.assertTrue("Exception during test.", false);
 		}
-		// need a reference to bool so the jit does not optimize it away
-		AssertJUnit.assertTrue("should always pass", bool.booleanValue());
+		// need a reference to obj so the jit does not optimize it away
+		AssertJUnit.assertTrue("should always pass", obj != null);
 
 		boolean exception = false;
 		try {
-			new PhantomReference(bool, null);
+			new PhantomReference(obj, null);
 		} catch (NullPointerException e) {
 			exception = true;
 		}

@@ -32,14 +32,21 @@ import java.lang.ref.SoftReference;
 
 @Test(groups = { "level.sanity" })
 public class Test_ReferenceQueue {
-	static Boolean b;
-	static Integer integer;
+	/* A class with identity is used as the referent. */
+	private static class LocalRefClass {
+		LocalRefClass() {
+			super();
+		}
+	}
+
+	static LocalRefClass obj;
+	static LocalRefClass childObj;
 	final boolean disableClearBeforeEnqueue =
             Boolean.getBoolean("jdk.lang.ref.disableClearBeforeEnqueue");
 
 	protected void doneSuite() {
-		b = null;
-		integer = null;
+		obj = null;
+		childObj = null;
 	}
 
 	public class ChildThread implements Runnable {
@@ -54,8 +61,8 @@ public class Test_ReferenceQueue {
 			synchronized (rq) {
 				// store in a static so it won't be gc'ed because the jit
 				// optimized it out
-				integer = Integer.valueOf(667);
-				SoftReference sr = new SoftReference(integer, rq);
+				childObj = new LocalRefClass();
+				SoftReference sr = new SoftReference(childObj, rq);
 				sr.enqueue();
 				rq.notify();
 			}
@@ -73,13 +80,13 @@ public class Test_ReferenceQueue {
 	public void test_poll() {
 		// store in a static so it won't be gc'ed because the jit
 		// optimized it out
-		b = Boolean.valueOf(true);
+		obj = new LocalRefClass();
 		//SM
-		SoftReference sr = new SoftReference(b, rq);
+		SoftReference sr = new SoftReference(obj, rq);
 		sr.enqueue();
 		try {
 			if (disableClearBeforeEnqueue) {
-				AssertJUnit.assertTrue("Poll failed.", ((Boolean)rq.poll().get()).booleanValue());
+				AssertJUnit.assertTrue("Poll failed.", rq.poll().get() == obj);
 			} else {
 				AssertJUnit.assertTrue("Poll failed.", (rq.poll().get() == null));
 			}
@@ -95,13 +102,13 @@ public class Test_ReferenceQueue {
 	public void test_remove() {
 		// store in a static so it won't be gc'ed because the jit
 		// optimized it out
-		b = Boolean.valueOf(true);
+		obj = new LocalRefClass();
 		//SM
-		SoftReference sr = new SoftReference(b, rq);
+		SoftReference sr = new SoftReference(obj, rq);
 		sr.enqueue();
 		try {
 			if (disableClearBeforeEnqueue) {
-				AssertJUnit.assertTrue("Remove failed.", ((Boolean)rq.remove().get()).booleanValue());
+				AssertJUnit.assertTrue("Remove failed.", rq.remove().get() == obj);
 			} else {
 				AssertJUnit.assertTrue("Remove failed.", (rq.remove().get() == null));
 			}
