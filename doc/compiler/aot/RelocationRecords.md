@@ -117,6 +117,7 @@ exact type of the API class for each relocation kind can be found in
 |`TR_DataAddress`|Relocates the address of a Java static.|
 |`TR_MethodObject`|Relocates the address of a field in a J9ConstantPool struct.|
 |`TR_ConstantPool`|Relocates a `J9ConstantPool *` pointer; the pointer has to be the constant pool the method being compiled or one of the inlined methods.|
+|`TR_ConstantPoolAddress`|Relocates a `J9ConstantPool *` pointer that is encoded in instructions; the pointer has to be the constant pool the method being compiled or one of the inlined methods.|
 |`TR_VerifyClassObjectForAlloc`|Validates the class of an inlined object allocation. Patches the guard to the slow path if invalid.|
 |`TR_VerifyRefArrayForAlloc`|Validates the class of an inlined array object allocation. Patches the guard to the slow path if invalid.|
 |`TR_Trampolines`|Reserves an unresolved trampoline. Also relocates a pointer to the J9ConstantPool.|

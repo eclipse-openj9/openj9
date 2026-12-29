@@ -291,6 +291,7 @@ void J9::AheadOfTimeCompile::initializeCommonAOTRelocationHeader(TR::IteratedExt
 
     switch (kind) {
         case TR_ConstantPool:
+        case TR_ConstantPoolAddress:
         case TR_Thunks:
         case TR_Trampolines: {
             TR_RelocationRecordConstantPool *cpRecord = reinterpret_cast<TR_RelocationRecordConstantPool *>(reloRecord);
@@ -1381,6 +1382,7 @@ uint8_t *J9::AheadOfTimeCompile::dumpRelocationHeaderData(uint8_t *cursor, bool 
 
     switch (kind) {
         case TR_ConstantPool:
+        case TR_ConstantPoolAddress:
         case TR_Thunks:
         case TR_Trampolines: {
             TR_RelocationRecordConstantPool *cpRecord = reinterpret_cast<TR_RelocationRecordConstantPool *>(reloRecord);
