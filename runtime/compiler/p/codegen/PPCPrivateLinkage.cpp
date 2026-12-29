@@ -480,15 +480,15 @@ void J9::Power::PrivateLinkage::mapStack(TR::ResolvedMethodSymbol *method)
     automaticIterator.reset();
     localCursor = automaticIterator.getFirst();
 
+    // Map locals that require 8 byte alignment
+    stackIndex -= (stackIndex & 0x4) ? 4 : 0;
     while (localCursor != NULL) {
         if (comp()->target().is64Bit()) {
-            if (localCursor->getGCMapIndex() < 0 && localCursor->getSize() != 8) {
+            if (localCursor->getGCMapIndex() < 0 && localCursor->getSize() <= 8)
                 mapSingleAutomatic(localCursor, stackIndex);
-            }
-        } else {
-            if (localCursor->getGCMapIndex() < 0 && localCursor->getDataType() != TR::Double) {
+        } else { // 32 bit
+            if (localCursor->getGCMapIndex() < 0 && localCursor->getSize() != 16)
                 mapSingleAutomatic(localCursor, stackIndex);
-            }
         }
         localCursor = automaticIterator.getNext();
     }
@@ -496,19 +496,26 @@ void J9::Power::PrivateLinkage::mapStack(TR::ResolvedMethodSymbol *method)
     automaticIterator.reset();
     localCursor = automaticIterator.getFirst();
 
+    // Map locals that will be allocated 16 bytes and require 16 byte alignment (i.e.: vector reg temps)
+    stackIndex -= (stackIndex & 0x8) ? 8 : 0;
     while (localCursor != NULL) {
-        if (comp()->target().is64Bit()) {
-            if (localCursor->getGCMapIndex() < 0 && localCursor->getSize() == 8) {
-                stackIndex -= (stackIndex & 0x4) ? 4 : 0;
-                mapSingleAutomatic(localCursor, stackIndex);
-            }
-        } else {
-            if (localCursor->getGCMapIndex() < 0 && localCursor->getDataType() == TR::Double) {
-                stackIndex -= (stackIndex & 0x4) ? 4 : 0;
-                mapSingleAutomatic(localCursor, stackIndex);
-            }
-        }
+        if (localCursor->getGCMapIndex() < 0 && localCursor->getSize() == 16)
+            mapSingleAutomatic(localCursor, stackIndex);
         localCursor = automaticIterator.getNext();
+    }
+
+    automaticIterator.reset();
+    localCursor = automaticIterator.getFirst();
+
+    // Map locals that will be allocated > 16 bytes and require 16 byte alignment (only needed on 64-bit)
+    if (comp()->target().is64Bit()) {
+        while (localCursor != NULL) {
+            if (localCursor->getGCMapIndex() < 0 && localCursor->getSize() > 16) {
+                stackIndex -= (stackIndex & 0x8) ? 8 : 0;
+                mapSingleAutomatic(localCursor, stackIndex);
+            }
+            localCursor = automaticIterator.getNext();
+        }
     }
     method->setLocalMappingCursor(stackIndex);
 
