@@ -39,6 +39,10 @@ typedef struct J9JVMTIRunAgentThreadArgs {
 static int J9THREAD_PROC agentThreadStart(void *entryArg);
 static jint walkLocalMonitorRefs(J9VMThread* currentThread, jobject *locks, J9VMThread *targetThread, J9VMThread *walkThread, UDATA maxCount);
 static jvmtiError resumeThread(J9VMThread *currentThread, jthread thread);
+#if JAVA_SPEC_VERSION >= 21
+static UDATA topFrameVirtualThreadMethodIterator(J9VMThread *currentThread, J9StackWalkState *walkState);
+static BOOLEAN isTopFrameVirtualThreadMethod(J9VMThread *currentThread, J9VMThread *targetThread, j9object_t threadObject);
+#endif /* JAVA_SPEC_VERSION >= 21 */
 static UDATA wrappedAgentThreadStart(J9PortLibrary *portLib, void *entryArg);
 static void ownedMonitorIterator(J9VMThread *currentThread, J9StackWalkState *walkState, j9object_t *slot, const void *stackLocation);
 #if JAVA_SPEC_VERSION >= 24
@@ -378,6 +382,50 @@ done:
 	TRACE_JVMTI_RETURN(jvmtiResumeThreadList);
 }
 
+#if JAVA_SPEC_VERSION >= 21
+/**
+ * Stack walk callback that inspects the top frame with a method. Sets userData1
+ * to TRUE if that method is declared by java.lang.VirtualThread.
+ */
+static UDATA
+topFrameVirtualThreadMethodIterator(J9VMThread *currentThread, J9StackWalkState *walkState)
+{
+	J9Method *method = walkState->method;
+	UDATA rc = J9_STACKWALK_KEEP_ITERATING;
+
+	if (NULL != method) {
+		J9Class *vThreadClass = J9VMJAVALANGVIRTUALTHREAD_OR_NULL(currentThread->javaVM);
+		if ((NULL != vThreadClass) && (J9_CLASS_FROM_METHOD(method) == vThreadClass)) {
+			walkState->userData1 = (void *)(UDATA)TRUE;
+		}
+		rc = J9_STACKWALK_STOP_ITERATING;
+	}
+	return rc;
+}
+
+/**
+ * Returns TRUE if the top frame of the target thread is a java.lang.VirtualThread method,
+ * otherwise FALSE.
+ */
+static BOOLEAN
+isTopFrameVirtualThreadMethod(J9VMThread *currentThread, J9VMThread *targetThread, j9object_t threadObject)
+{
+	J9InternalVMFunctions *vmFuncs = currentThread->javaVM->internalVMFunctions;
+	J9StackWalkState walkState = {0};
+
+	walkState.flags = J9_STACKWALK_INCLUDE_NATIVES | J9_STACKWALK_ITERATE_FRAMES;
+	walkState.skipCount = 0;
+	walkState.userData1 = (void *)(UDATA)FALSE;
+	walkState.frameWalkFunction = topFrameVirtualThreadMethodIterator;
+
+	vmFuncs->haltThreadForInspection(currentThread, targetThread);
+	genericWalkStackFramesHelper(currentThread, targetThread, threadObject, &walkState);
+	vmFuncs->resumeThreadForInspection(currentThread, targetThread);
+
+	return (0 != (UDATA)walkState.userData1);
+}
+#endif /* JAVA_SPEC_VERSION >= 21 */
+
 jvmtiError JNICALL
 jvmtiStopThread(jvmtiEnv *env,
 	jthread thread,
@@ -416,10 +464,20 @@ jvmtiStopThread(jvmtiEnv *env,
 					goto release;
 				}
 
-				/* Error if a virtual thread is unmounted since it won't be able to throw an
-				 * asynchronous exception from the current frame.
+				BOOLEAN inTransition = (NULL != VM_VMHelpers::getCarrierVMThread(currentThread, threadObject));
+
+				/* The exception can't be thrown if:
+				 * 1. A virtual thread is unmounted since it won't be able to
+				 * throw an asynchronous exception from the current frame.
+				 * 2. A virtual thread is in a native mount/unmount transition.
+				 * 3. The top frame is a java.lang.VirtualThread method.
+				 * For cases 2&3 this prevents the thread from potentially ending
+				 * up in an invalid state.
 				 */
-				if (NULL == targetThread) {
+				if ((NULL == targetThread)
+				|| inTransition
+				|| isTopFrameVirtualThreadMethod(currentThread, targetThread, threadObject)
+				) {
 					rc = JVMTI_ERROR_OPAQUE_FRAME;
 					goto release;
 				}
