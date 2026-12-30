@@ -970,6 +970,14 @@ extern "C" jint onLoadInternal(J9JavaVM *javaVM, J9JITConfig *jitConfig, char *x
     UDATA flagsParm, void *reserved0, I_32 xnojit)
 {
     PORT_ACCESS_FROM_JAVAVM(javaVM);
+    J9VMThread *curThread = javaVM->internalVMFunctions->currentVMThread(javaVM);
+
+    // Register the JIT module with the trace engine as early as possible so that
+    // tracepoints in onLoadInternal are captured. The trace engine is initialized
+    // in the TRACE_ENGINE_INITIALIZED stage, which precedes JIT_INITIALIZED.
+    UT_MODULE_LOADED(J9_UTINTERFACE_FROM_VM(javaVM));
+    Trc_JIT_VMInitStages_Event1(curThread);
+    Trc_JIT_onLoadInternal_Entry(curThread);
 
     jitConfig->javaVM = javaVM;
     jitConfig->jitLevelName = TR_BUILD_NAME;
@@ -989,6 +997,7 @@ extern "C" jint onLoadInternal(J9JavaVM *javaVM, J9JITConfig *jitConfig, char *x
             == NULL)
             return -1;
     }
+    Trc_JIT_onLoadInternal_AfterAllocSegmentLists(curThread);
 
     // Callbacks for code cache allocation pointers
     jitConfig->codeCacheWarmAlloc = getCodeCacheWarmAlloc;
@@ -1055,6 +1064,7 @@ extern "C" jint onLoadInternal(J9JavaVM *javaVM, J9JITConfig *jitConfig, char *x
     // set up our vlog Manager
     TR_VerboseLog::initialize(jitConfig);
     initializePersistentMemory(jitConfig);
+    Trc_JIT_onLoadInternal_AfterInitPersistentMemory(curThread);
 
     // set up entry point for starting JITServer
 #if defined(J9VM_OPT_JITSERVER)
@@ -1072,6 +1082,7 @@ extern "C" jint onLoadInternal(J9JavaVM *javaVM, J9JITConfig *jitConfig, char *x
 
     if (!TR::CompilationInfo::createCompilationInfo(jitConfig))
         return -1;
+    Trc_JIT_onLoadInternal_AfterCreateCompilationInfo(curThread);
 
     if (!TR_J9VMBase::createGlobalFrontEnd(jitConfig, TR::CompilationInfo::get()))
         return -1;
@@ -1082,7 +1093,6 @@ extern "C" jint onLoadInternal(J9JavaVM *javaVM, J9JITConfig *jitConfig, char *x
 
     /*aotmcc-move it here from below !!!! this is after the jitConfig->runtimeFlags=AOT is set*/
     /*also jitConfig->javaVM = javaVM has to be set for the case we run j9.exe -Xnoaot ....*/
-    J9VMThread *curThread = javaVM->internalVMFunctions->currentVMThread(javaVM);
     TR_J9VMBase *fe = TR_J9VMBase::get(jitConfig, curThread);
 
     int32_t numCodeCachesToCreateAtStartup = 1;
@@ -1203,6 +1213,7 @@ extern "C" jint onLoadInternal(J9JavaVM *javaVM, J9JITConfig *jitConfig, char *x
         TR::Compiler->debug.breakPoint();
 #endif
 
+    Trc_JIT_onLoadInternal_BeforeParseOptions(curThread);
     // Parse the command line options
     //
     if (xaotCommandLine) {
@@ -1233,6 +1244,7 @@ extern "C" jint onLoadInternal(J9JavaVM *javaVM, J9JITConfig *jitConfig, char *x
         }
         return -1;
     }
+    Trc_JIT_onLoadInternal_AfterParseOptions(curThread);
 
     // Enable perfTool
     if (TR::Options::_perfToolEnabled == TR_yes)
@@ -1373,7 +1385,10 @@ extern "C" jint onLoadInternal(J9JavaVM *javaVM, J9JITConfig *jitConfig, char *x
     if (numCodeCachesToCreateAtStartup > maxNumberOfCodeCaches)
         numCodeCachesToCreateAtStartup = maxNumberOfCodeCaches;
 
+    Trc_JIT_onLoadInternal_BeforeCodeCacheManagerInit(curThread, useConsolidatedCodeCache ? 1 : 0,
+        numCodeCachesToCreateAtStartup);
     firstCodeCache = codeCacheManager->initialize(useConsolidatedCodeCache, numCodeCachesToCreateAtStartup);
+    Trc_JIT_onLoadInternal_AfterCodeCacheManagerInit(curThread);
 
     // large code page size may have been updated by initialize(), so copy back to jitConfig
     jitConfig->largeCodePageSize = (UDATA)codeCacheConfig.largeCodePageSize();
@@ -1494,6 +1509,7 @@ extern "C" jint onLoadInternal(J9JavaVM *javaVM, J9JITConfig *jitConfig, char *x
         }
     }
 
+    Trc_JIT_onLoadInternal_BeforeAllocCompThreads(curThread, TR::Options::_numAllocatedCompilationThreads);
     if (!compInfo->allocateCompilationThreads(TR::Options::_numAllocatedCompilationThreads)) {
         fprintf(stderr, "onLoadInternal: Failed to set up %d compilation threads\n",
             TR::Options::_numAllocatedCompilationThreads);
@@ -1519,6 +1535,7 @@ extern "C" jint onLoadInternal(J9JavaVM *javaVM, J9JITConfig *jitConfig, char *x
         Trc_JIT_startCompThreadFailed(curThread);
         return -1;
     }
+    Trc_JIT_onLoadInternal_AfterStartCompThreads(curThread);
 
     // Create the monitor used for log handling in presence of multiple compilation threads
     // TODO: postpone this when we know that a log is actually used
@@ -1764,6 +1781,7 @@ extern "C" jint onLoadInternal(J9JavaVM *javaVM, J9JITConfig *jitConfig, char *x
     }
 #endif /* !defined(PERSISTENT_COLLECTIONS_UNSUPPORTED) */
 
+    Trc_JIT_onLoadInternal_Exit(curThread);
     return 0;
 }
 
@@ -1835,6 +1853,8 @@ extern "C" int32_t aboutToBootstrap(J9JavaVM *javaVM, J9JITConfig *jitConfig)
     char isSMP;
     PORT_ACCESS_FROM_JAVAVM(javaVM);
     bool isSharedAOT = false;
+
+    Trc_JIT_aboutToBootstrap_Entry(javaVM->internalVMFunctions->currentVMThread(javaVM));
 
     if (!jitConfig)
         return -1;
@@ -1916,8 +1936,10 @@ extern "C" int32_t aboutToBootstrap(J9JavaVM *javaVM, J9JITConfig *jitConfig)
     /* Initialize helpers */
     codert_init_helpers_and_targets(jitConfig, TR::Compiler->target.isSMP());
 
-    if (vm->isAOT_DEPRECATED_DO_NOT_USE() || (jitConfig->runtimeFlags & J9JIT_TOSS_CODE))
+    if (vm->isAOT_DEPRECATED_DO_NOT_USE() || (jitConfig->runtimeFlags & J9JIT_TOSS_CODE)) {
+        Trc_JIT_aboutToBootstrap_Exit(curThread);
         return 0;
+    }
 
     TR::PersistentInfo *persistentInfo = compInfo->getPersistentInfo();
 #if defined(J9VM_OPT_JITSERVER)
@@ -2065,8 +2087,6 @@ extern "C" int32_t aboutToBootstrap(J9JavaVM *javaVM, J9JITConfig *jitConfig)
         hwProfiler->turnBufferProcessingOffTemporarily();
     }
 
-    UT_MODULE_LOADED(J9_UTINTERFACE_FROM_VM(javaVM));
-    Trc_JIT_VMInitStages_Event1(curThread);
     Trc_JIT_portableSharedCache_enabled_or_disabled(curThread,
         J9_ARE_ANY_BITS_SET(javaVM->extendedRuntimeFlags2, J9_EXTENDED_RUNTIME2_ENABLE_PORTABLE_SHARED_CACHE) ? 1 : 0);
 
@@ -2098,6 +2118,7 @@ extern "C" int32_t aboutToBootstrap(J9JavaVM *javaVM, J9JITConfig *jitConfig)
     }
 #endif // J9VM_OPT_JITSERVER
 
+    Trc_JIT_aboutToBootstrap_Exit(curThread);
     return 0;
 }
 
