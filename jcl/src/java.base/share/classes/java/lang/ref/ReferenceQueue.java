@@ -97,30 +97,32 @@ public Reference<? extends T> poll () {
 	}
 
 	/*[IF JAVA_SPEC_VERSION >= 24]*/
-	boolean isVirtual = false;
-	if (Thread.currentThread().isVirtual()) {
-		isVirtual = true;
+	boolean isVirtual = Thread.currentThread().isVirtual();
+	if (isVirtual) {
 		Continuation.pin();
 	}
+	try {
 	/*[ENDIF] JAVA_SPEC_VERSION >= 24*/
-	synchronized(this) {
-		if(empty) {
-			return null;
+		synchronized(this) {
+			if(empty) {
+				return null;
+			}
+			ref = references[head];
+			/*[PR 115652] null References when removed */
+			references[head++] = null;
+			ref.dequeue();
+			if(head == references.length) {
+				head = 0;
+			}
+			if(head == tail) {
+				empty = true;
+			}
 		}
-		ref = references[head];
-		/*[PR 115652] null References when removed */
-		references[head++] = null;
-		ref.dequeue();
-		if(head == references.length) {
-			head = 0;
-		}
-		if(head == tail) {
-			empty = true;
-		}
-	}
 	/*[IF JAVA_SPEC_VERSION >= 24]*/
-	if (isVirtual) {
-		Continuation.unpin();
+	} finally {
+		if (isVirtual) {
+			Continuation.unpin();
+		}
 	}
 	/*[ENDIF] JAVA_SPEC_VERSION >= 24*/
 	return ref;
