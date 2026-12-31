@@ -1894,13 +1894,17 @@ static void jitHookPrepareRestore(J9HookInterface **hookInterface, UDATA eventNu
 static void jitHookClassesUnload(J9HookInterface **hookInterface, UDATA eventNum, void *eventData, void *userData)
 {
     J9VMClassesUnloadEvent *unloadedEvent = (J9VMClassesUnloadEvent *)eventData;
-    UDATA classUnloadCount = unloadedEvent->classUnloadCount; // includes the annon classes
     J9VMThread *vmThread = unloadedEvent->currentThread;
+    PORT_ACCESS_FROM_JAVAVM(vmThread->javaVM);
+
+    UDATA classUnloadCount = unloadedEvent->classUnloadCount; // includes the annon classes
     J9JITConfig *jitConfig = vmThread->javaVM->jitConfig;
 
     TR_J9VMBase *vmj9 = TR_J9VMBase::get(jitConfig, vmThread);
     TR::CompilationInfo *compInfo = TR::CompilationInfo::get(jitConfig);
     TR::PersistentInfo *persistentInfo = compInfo->getPersistentInfo();
+
+    I_64 startTime = compInfo->getEnableClassUnloadHookTiming() ? j9time_hires_clock() : 0;
 
     persistentInfo->incNumUnloadedClasses(classUnloadCount);
     persistentInfo->incGlobalClassUnloadID();
@@ -1970,7 +1974,6 @@ static void jitHookClassesUnload(J9HookInterface **hookInterface, UDATA eventNum
         // The following is safe to execute even if there is no backing for the visitedSuperClasses array
         persistentInfo->clearVisitedSuperClasses();
 
-        PORT_ACCESS_FROM_JAVAVM(vmThread->javaVM);
         J9ClassWalkState classWalkState;
         J9Class *j9clazz;
         TR_OpaqueClassBlock *clazz;
@@ -2002,7 +2005,9 @@ static void jitHookClassesUnload(J9HookInterface **hookInterface, UDATA eventNum
             table->resetVisitedClasses();
         }
     }
-
+    if (compInfo->getEnableClassUnloadHookTiming())
+        compInfo->addHookClassesUnloadTime(
+            (uint64_t)j9time_hires_delta(startTime, j9time_hires_clock(), J9PORT_TIME_DELTA_IN_MICROSECONDS));
     return;
 }
 
@@ -2013,6 +2018,13 @@ static void jitHookAnonClassesUnload(J9HookInterface **hookInterface, UDATA even
 {
     J9VMAnonymousClassesUnloadEvent *unloadedEvent = (J9VMAnonymousClassesUnloadEvent *)eventData;
     J9VMThread *vmThread = unloadedEvent->currentThread;
+    J9JITConfig *jitConfig = vmThread->javaVM->jitConfig;
+    TR_J9VMBase *vmj9 = TR_J9VMBase::get(jitConfig, vmThread);
+    TR::CompilationInfo *compInfo = TR::CompilationInfo::get(jitConfig);
+
+    PORT_ACCESS_FROM_JAVAVM(vmThread->javaVM);
+    I_64 startTime = compInfo->getEnableClassUnloadHookTiming() ? j9time_hires_clock() : 0;
+
     UDATA anonymousClassUnloadCount = unloadedEvent->anonymousClassUnloadCount;
 
     if (TR::Options::getCmdLineOptions()->getVerboseOption(TR_VerboseClassUnloading))
@@ -2072,10 +2084,6 @@ static void jitHookAnonClassesUnload(J9HookInterface **hookInterface, UDATA even
         TR::CodeCacheManager::instance()->onClassUnloading(&dummyClassLoader);
     }
 
-    J9JITConfig *jitConfig = vmThread->javaVM->jitConfig;
-    TR_J9VMBase *vmj9 = TR_J9VMBase::get(jitConfig, vmThread);
-    TR::CompilationInfo *compInfo = TR::CompilationInfo::get(jitConfig);
-
 #if defined(J9VM_JIT_DYNAMIC_LOOP_TRANSFER)
     compInfo->cleanDLTRecordOnUnload();
     if (compInfo->getDLT_HT())
@@ -2108,6 +2116,10 @@ static void jitHookAnonClassesUnload(J9HookInterface **hookInterface, UDATA even
 
         j9clazz->classLoader = NULL;
     }
+
+    if (compInfo->getEnableClassUnloadHookTiming())
+        compInfo->addHookAnonClassesUnloadTime(
+            (uint64_t)j9time_hires_delta(startTime, j9time_hires_clock(), J9PORT_TIME_DELTA_IN_MICROSECONDS));
 }
 #endif /* defined (J9VM_GC_DYNAMIC_CLASS_UNLOADING)*/
 
@@ -2120,6 +2132,9 @@ static void jitHookClassUnload(J9HookInterface **hookInterface, UDATA eventNum, 
     J9JITConfig *jitConfig = vmThread->javaVM->jitConfig;
 
     TR::CompilationInfo *compInfo = TR::CompilationInfo::get(jitConfig);
+
+    PORT_ACCESS_FROM_JAVAVM(vmThread->javaVM);
+    I_64 startTime = compInfo->getEnableClassUnloadHookTiming() ? j9time_hires_clock() : 0;
 
     TR_J9VMBase *fej9 = TR_J9VMBase::get(jitConfig, vmThread);
     TR_OpaqueClassBlock *clazz = fej9->convertClassPtrToClassOffset(j9clazz);
@@ -2148,8 +2163,6 @@ static void jitHookClassUnload(J9HookInterface **hookInterface, UDATA eventNum, 
         TR_VerboseLog::writeLineLocked(TR_Vlog_HD, "Class unloading for class=0x%p name=%.*s", j9clazz,
             J9UTF8_LENGTH(className), (char *)J9UTF8_DATA(className));
     }
-
-    PORT_ACCESS_FROM_JAVAVM(vmThread->javaVM);
 
     // remove from compilation request queue any methods that belong to this class
     fej9->acquireCompilationLock();
@@ -2218,6 +2231,10 @@ static void jitHookClassUnload(J9HookInterface **hookInterface, UDATA eventNum, 
 #endif
     if (auto dependencyTable = compInfo->getPersistentInfo()->getAOTDependencyTable())
         dependencyTable->invalidateUnloadedClass(clazz);
+
+    if (compInfo->getEnableClassUnloadHookTiming())
+        compInfo->addHookClassUnloadTime(
+            (uint64_t)j9time_hires_delta(startTime, j9time_hires_clock(), J9PORT_TIME_DELTA_IN_MICROSECONDS));
 }
 #endif /* defined (J9VM_GC_DYNAMIC_CLASS_UNLOADING)*/
 
@@ -2225,7 +2242,6 @@ static void jitHookClassUnload(J9HookInterface **hookInterface, UDATA eventNum, 
 static void jitHookClassLoaderUnload(J9HookInterface **hookInterface, UDATA eventNum, void *eventData, void *userData)
 {
     J9VMClassLoaderUnloadEvent *unloadedEvent = (J9VMClassLoaderUnloadEvent *)eventData;
-    J9VMThread *vmThread = unloadedEvent->currentThread;
     J9ClassLoader *classLoader = unloadedEvent->classLoader;
 
     // Assumptions are registered during class loading event. For a class loader that has never loaded a class, the JIT
@@ -2233,9 +2249,11 @@ static void jitHookClassLoaderUnload(J9HookInterface **hookInterface, UDATA even
     if (classLoader->classSegments == NULL)
         return;
 
+    J9VMThread *vmThread = unloadedEvent->currentThread;
     J9JITConfig *jitConfig = vmThread->javaVM->jitConfig;
-
     TR::CompilationInfo *compInfo = TR::CompilationInfo::get(jitConfig);
+    PORT_ACCESS_FROM_JAVAVM(vmThread->javaVM);
+    I_64 startTime = compInfo->getEnableClassUnloadHookTiming() ? j9time_hires_clock() : 0;
 
 #if !defined(PERSISTENT_COLLECTIONS_UNSUPPORTED)
     // Lock acquistion is not required, since compilation threads are stopped
@@ -2249,8 +2267,6 @@ static void jitHookClassLoaderUnload(J9HookInterface **hookInterface, UDATA even
     if (p) {
         TR_VerboseLog::writeLineLocked(TR_Vlog_HD, "Class unloading for classLoader=0x%p", classLoader);
     }
-
-    PORT_ACCESS_FROM_JAVAVM(vmThread->javaVM);
 
     if (classLoader->flags & J9CLASSLOADER_CONTAINS_JITTED_METHODS)
         jitRemoveAllMetaDataForClassLoader(vmThread, classLoader);
@@ -2284,6 +2300,10 @@ static void jitHookClassLoaderUnload(J9HookInterface **hookInterface, UDATA even
     if (auto deserializer = compInfo->getJITServerAOTDeserializer())
         deserializer->invalidateClassLoader(vmThread, classLoader);
 #endif /* defined(J9VM_OPT_JITSERVER) */
+
+    if (compInfo->getEnableClassUnloadHookTiming())
+        compInfo->addHookClassLoaderUnloadTime(
+            (uint64_t)j9time_hires_delta(startTime, j9time_hires_clock(), J9PORT_TIME_DELTA_IN_MICROSECONDS));
 }
 
 #endif /* defined (J9VM_GC_DYNAMIC_CLASS_UNLOADING)*/

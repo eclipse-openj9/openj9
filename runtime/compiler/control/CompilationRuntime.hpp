@@ -1139,6 +1139,24 @@ public:
 
     void setAotRelocationTime(uint32_t reloTime) { _statTotalAotRelocationTime = reloTime; }
 
+    bool getEnableClassUnloadHookTiming() const { return _enableClassUnloadHookTiming; }
+
+    uint64_t getHookClassUnloadTime() const { return _statHookClassUnloadTime; }
+
+    void addHookClassUnloadTime(uint64_t time) { _statHookClassUnloadTime += time; }
+
+    uint64_t getHookClassesUnloadTime() const { return _statHookClassesUnloadTime; }
+
+    void addHookClassesUnloadTime(uint64_t time) { _statHookClassesUnloadTime += time; }
+
+    uint64_t getHookAnonClassesUnloadTime() const { return _statHookAnonClassesUnloadTime; }
+
+    void addHookAnonClassesUnloadTime(uint64_t time) { _statHookAnonClassesUnloadTime += time; }
+
+    uint64_t getHookClassLoaderUnloadTime() const { return _statHookClassLoaderUnloadTime; }
+
+    void addHookClassLoaderUnloadTime(uint64_t time) { _statHookClassLoaderUnloadTime += time; }
+
     void incrementNumMethodsFoundInSharedCache() { _numMethodsFoundInSharedCache++; }
 
     int32_t numMethodsFoundInSharedCache() { return _numMethodsFoundInSharedCache; }
@@ -1670,6 +1688,11 @@ private:
     uint32_t _statNumMethodsFromJProfilingQueue;
     uint32_t _statTotalAotQueryTime;
     uint32_t _statTotalAotRelocationTime;
+    bool _enableClassUnloadHookTiming;
+    uint64_t _statHookClassUnloadTime;
+    uint64_t _statHookClassesUnloadTime;
+    uint64_t _statHookAnonClassesUnloadTime;
+    uint64_t _statHookClassLoaderUnloadTime;
 
     uint32_t _numberBytesReadInaccessible;
     uint32_t _numberBytesWriteInaccessible;
