@@ -1895,13 +1895,32 @@ bool TR_VectorAPIExpansion::visitNodeToTransformIL(TR::TreeTop *treeTop, TR::Nod
             vapiObjTypeNames[objectType]);
 
         if (boxingAllowed()) {
+            TR::Node *rhs = node->getFirstChild();
             vectorInfo rhsVectorInfo;
             bool rhsScalarized;
-            bool rhsVectorizedOrScalarized
-                = isVectorizedOrScalarizedNode(node->getFirstChild(), rhsVectorInfo, rhsScalarized);
+            bool rhsVectorizedOrScalarized = isVectorizedOrScalarizedNode(rhs, rhsVectorInfo, rhsScalarized);
 
-            TR_ASSERT_FATAL(rhsVectorizedOrScalarized, "RHS (%s) of vectorized astore should be vectorized too",
-                node->getFirstChild()->getOpCode().getName());
+            if (rhs->getOpCode().isFunctionCall()) {
+                // RHS might be a Vector API call that was not vectorized, but whose type is known
+                TR_ASSERT_FATAL(isVectorAPIMethod(rhs->getSymbolReference()->getSymbol()->castToMethodSymbol()),
+                    "RHS call of vectorized astore should be a Vector API call");
+
+                if (!rhsVectorizedOrScalarized) {
+                    TR::Node *unboxedRhs = unboxNode(node, rhs, objectType, checkBoxing);
+
+                    if (!unboxedRhs) {
+                        if (_useDefBasedAliasing)
+                            return false; // need to stop the whole transformation
+                    } else if (!checkBoxing) {
+                        treeTop->insertBefore(TR::TreeTop::create(comp(), TR::Node::create(TR::treetop, 1, rhs)));
+                        rhs->recursivelyDecReferenceCount();
+                        node->setAndIncChild(0, unboxedRhs);
+                    }
+                }
+            } else {
+                TR_ASSERT_FATAL(rhsVectorizedOrScalarized, "RHS (%s) of vectorized astore should be vectorized too",
+                    rhs->getOpCode().getName());
+            }
         }
 
         if (!checkBoxing)
@@ -1957,7 +1976,7 @@ bool TR_VectorAPIExpansion::visitNodeToTransformIL(TR::TreeTop *treeTop, TR::Nod
                             operandObjectType = Mask;
                         } else if (index == TR::jdk_internal_vm_vector_VectorSupport_binaryOp) {
                             // override argument type for methods for which Vector can actually be Mask
-                            // TODO: use Uknown in the table
+                            // TODO: use Unknown in the table
                             if (_nodeTable[node->getGlobalIndex()]._vinfo._objectType == Mask)
                                 operandObjectType = Mask;
                         }
