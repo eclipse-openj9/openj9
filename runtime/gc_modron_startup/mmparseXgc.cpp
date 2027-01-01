@@ -345,6 +345,7 @@ j9gc_initialize_parse_gc_colon(J9JavaVM *javaVM, char **scan_start)
 		}
 		if ((0 == value) || (100 < value)) {
 			j9nls_printf(PORTLIB, J9NLS_ERROR, J9NLS_GC_OPTIONS_INTEGER_OUT_OF_RANGE, "scvCollectorExpandRatio=", (UDATA)1, (UDATA)100);
+			goto _error;
 		}
 
 		extensions->scavengerCollectorExpandRatio = value / (double)100.0;
