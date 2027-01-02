@@ -1803,8 +1803,7 @@ checkFields(J9PortLibrary* portLib, J9CfrClassFile * classfile, U_8 * segment, U
 		}
 
 		/* Ensure that the constantValueAttribute is appropriate. */
-		if (field->constantValueAttribute && (field->accessFlags & CFR_ACC_FINAL) &&
-			(field->accessFlags & CFR_ACC_STATIC)) {
+		if (field->constantValueAttribute && (field->accessFlags & CFR_ACC_STATIC)) {
 			sigChar = classfile->constantPool[field->descriptorIndex].bytes[0];
 			constantTag = classfile->constantPool[field->constantValueAttribute->constantValueIndex].tag;
 			if ((sigChar < 'A') || (sigChar > 'Z')) {
