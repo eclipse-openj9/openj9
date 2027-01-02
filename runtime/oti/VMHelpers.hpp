@@ -1953,6 +1953,18 @@ exit:
 			if (methodClass->hostClass == lambdaFormClass) {
 				result = true;
 			}
+		} else if (classIsBootstrap(currentThread->javaVM, methodClass)) {
+			J9UTF8 *className = J9ROMCLASS_CLASSNAME(methodClass->romClass);
+			const U_8 *classNameData = J9UTF8_DATA(className);
+			UDATA classNameLength = J9UTF8_LENGTH(className);
+#define IS_HOLDER_CLASS(name) \
+			((LITERAL_STRLEN(name) == classNameLength) \
+			&& (0 == memcmp(classNameData, name, classNameLength)))
+			result = IS_HOLDER_CLASS("java/lang/invoke/Invokers$Holder")
+					|| IS_HOLDER_CLASS("java/lang/invoke/DirectMethodHandle$Holder")
+					|| IS_HOLDER_CLASS("java/lang/invoke/DelegatingMethodHandle$Holder")
+					|| IS_HOLDER_CLASS("java/lang/invoke/LambdaForm$Holder");
+#undef IS_HOLDER_CLASS
 		}
 #endif /* defined(J9VM_OPT_OPENJDK_METHODHANDLE) */
 		return result;
