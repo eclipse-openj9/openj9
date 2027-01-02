@@ -521,6 +521,11 @@ struct JFRConstantEvents {
 	GCTLABConfigurationEntry GCTLABConfigEntry;
 };
 
+struct FindShallowUserData {
+	J9Pool *shallowEntries;
+	class VM_JFRConstantPoolTypes *cp;
+};
+
 class VM_JFRConstantPoolTypes {
 	/* Data members */
 private:
@@ -1615,6 +1620,9 @@ public:
 			case J9JFR_EVENT_TYPE_OBJECT_ALLOCATION_SAMPLE:
 				addObjectAllocationSampleEntry((J9JFRObjectAllocationSample *)event);
 				break;
+			case J9JFR_EVENT_TYPE_CLASS_REFERENCE:
+				getClassEntry(((J9JFRClassReference *)event)->referencedClass);
+				break;
 			default:
 				Assert_VM_unreachable();
 				break;
@@ -1669,8 +1677,25 @@ public:
 			goto done;
 		}
 
-		hashTableForEachDo(_classTable, findShallowEntries, shallowEntries);
-		pool_do(shallowEntries, fixupShallowEntries, this);
+		{
+			/* Fixing up a shallow entry may create new shallow entries, repeat until none are left. */
+			const U_32 maxFixupIterations = 1000;
+			U_32 iteration = 0;
+			FindShallowUserData findShallowData = { shallowEntries, this };
+			for (;;) {
+				if (isResultNotOKay()) {
+					break;
+				}
+				Assert_VM_true(iteration < maxFixupIterations);
+				hashTableForEachDo(_classTable, findShallowEntries, &findShallowData);
+				if (isResultNotOKay() || (0 == pool_numElements(shallowEntries))) {
+					break;
+				}
+				pool_do(shallowEntries, fixupShallowEntries, this);
+				pool_clear(shallowEntries);
+				iteration += 1;
+			}
+		}
 
 		pool_kill(shallowEntries);
 

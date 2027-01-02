@@ -339,11 +339,15 @@ UDATA
 VM_JFRConstantPoolTypes::findShallowEntries(void *entry, void *userData)
 {
 	ClassEntry *tableEntry = (ClassEntry *) entry;
-	J9Pool *shallowEntries = (J9Pool*) userData;
+	FindShallowUserData *data = (FindShallowUserData *) userData;
 
 	if (tableEntry->shallow) {
-		ClassEntry **newEntry = (ClassEntry**)pool_newElement(shallowEntries);
-		*newEntry = tableEntry;
+		ClassEntry **newEntry = (ClassEntry**)pool_newElement(data->shallowEntries);
+		if (NULL == newEntry) {
+			data->cp->_buildResult = OutOfMemory;
+		} else {
+			*newEntry = tableEntry;
+		}
 	}
 
 	return FALSE;
@@ -354,6 +358,10 @@ VM_JFRConstantPoolTypes::fixupShallowEntries(void *entry, void *userData)
 {
 	ClassEntry *tableEntry = *(ClassEntry **) entry;
 	VM_JFRConstantPoolTypes *cp = (VM_JFRConstantPoolTypes*) userData;
+
+	if (cp->isResultNotOKay()) {
+		return;
+	}
 
 	cp->getClassEntry(tableEntry->shallow, false);
 	tableEntry->shallow = NULL;
@@ -754,10 +762,16 @@ VM_JFRConstantPoolTypes::addClassLoaderEntry(J9ClassLoader *classLoader, bool sh
 		entry = &entryBuffer;
 	}
 
-	if (shallow) {
-		entry->classIndex = getShallowClassEntry(J9OBJECT_CLAZZ(_currentThread, classLoader->classLoaderObject));
-	} else {
-		entry->classIndex = getClassEntry(J9OBJECT_CLAZZ(_currentThread, classLoader->classLoaderObject), false);
+	{
+		J9Class *loaderClass = J9OBJECT_CLAZZ(_currentThread, classLoader->classLoaderObject);
+		/* A loader whose class is defined by itself (the boot loader) must use a shallow
+		 * class entry to avoid infinite recursion; it is completed by fixupShallowEntries().
+		 */
+		if (shallow || (loaderClass->classLoader == classLoader)) {
+			entry->classIndex = getShallowClassEntry(loaderClass);
+		} else {
+			entry->classIndex = getClassEntry(loaderClass, false);
+		}
 	}
 	if (isResultNotOKay()) goto done;
 
