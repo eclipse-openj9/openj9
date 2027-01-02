@@ -668,7 +668,6 @@ private:
 	ModuleEntry _defaultModuleEntry;
 	ClassEntry _defaultClassEntry;
 	MethodEntry _defaultMethodEntry;
-	StackTraceEntry _defaultStackTraceEntry;
 
 	UDATA _requiredBufferSize;
 	U_32 _currentFrameCount;
@@ -2824,14 +2823,10 @@ done:
 
 		_classLoaderCount = _vm->jfrState.checkpointEventTables.classLoaderCount;
 
-		if (0 == _vm->jfrState.checkpointEventTables.stackTraceCount) {
-			memset(&_defaultStackTraceEntry, 0, sizeof(_defaultStackTraceEntry));
-			_firstStackTraceEntry = &_defaultStackTraceEntry;
-			_previousStackTraceEntry = _firstStackTraceEntry;
-			_stackTraceCount += 1;
-		} else {
-			_stackTraceCount = _vm->jfrState.checkpointEventTables.stackTraceCount;
-		}
+		/* Stack trace ID 0 means "no stack trace" to the JFR parser, so no entry
+		 * is written for it. Real stack trace IDs start at 1.
+		 */
+		_stackTraceCount = _vm->jfrState.checkpointEventTables.stackTraceCount;
 
 		/* Leave index 0 as a NULL entry for unknown notifier thread. */
 		_threadCount += 1;
