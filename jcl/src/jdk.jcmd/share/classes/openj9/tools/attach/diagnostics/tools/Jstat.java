@@ -19,6 +19,7 @@
  * [2] https://openjdk.org/legal/assembly-exception.html
  *
  * SPDX-License-Identifier: EPL-2.0 OR Apache-2.0 OR GPL-2.0-only WITH Classpath-exception-2.0 OR GPL-2.0-only WITH OpenJDK-assembly-exception-1.0
+ * Assisted-by: OpenAI Codex
  */
 
 package openj9.tools.attach.diagnostics.tools;
@@ -41,7 +42,8 @@ public class Jstat {
 	private static String statOption;
 
 	private static final String OPTION_CLASS = "-class";
-	private static final String[] OPTIONS = { OPTION_CLASS };
+	private static final String OPTION_GC = "-gc";
+	private static final String[] OPTIONS = { OPTION_CLASS, OPTION_GC };
 
 	private static final String ERROR_AN_ARG_REQUIRED = "An argument is required";
 	private static final String ERROR_INVALID_ARG = "An invalid argument";
@@ -60,6 +62,7 @@ public class Jstat {
 			+ "   -h : print this help message%n"
 			+ "   -options : list the available command options%n"
 			+ "   -class : Classloading statistics%n"
+			+ "   -gc : Garbage collection and heap statistics%n"
 			+ "  <vmid>: Attach API VM ID as shown in jps or other Attach API-based tools%n"
 			+ "NOTE: this utility might significantly affect the performance of the target VM.%n"
 			+ "At least one option must be selected.%n";
@@ -149,6 +152,9 @@ public class Jstat {
 						switch (arg) {
 						case OPTION_CLASS:
 							statOption = "jstat.class";
+							break;
+						case OPTION_GC:
+							statOption = "jstat.gc";
 							break;
 						default:
 							// invalid option was specified, print error message and help text, and exit
